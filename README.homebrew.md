@@ -4,6 +4,12 @@ An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre 
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## 1.0.10-beta • The new way of choosing Apple CarPlay now takes effect
+
+- 1.0.9 did not recognise the radio's list of sources, so everything still worked the old way: after choosing **Apple CarPlay** on the driver display the app was sometimes closed and loaded again, or an empty grey tile was left. Both the reading of the list and the reading of the choice are corrected.
+- The app takes over **Apple CarPlay** only after it has noticed a choice on the driver display at least once. **After the update, connect the iPhone and choose another source there first**, for example FM. This is needed only once.
+- **Not tested in the car yet.**
+
 ## 1.0.9-beta • Choosing Apple CarPlay on the driver display keeps the app running
 
 - Choosing **Apple CarPlay** on the driver display should now only start the iPhone's music and bring the running app to the full screen. Until now the radio closed the app and it had to load again, which took about 4 seconds.
