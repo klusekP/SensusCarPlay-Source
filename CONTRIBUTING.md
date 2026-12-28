@@ -7,7 +7,7 @@ GitHub Actions runs two checks on each pull request, and both have to pass:
 * **Tests**: `tests/run.sh`, the logic against a pretended radio and a pretended phone.
 * **Build**: `build.py`, the package for the radio. It is kept with the run for 14 days.
 
-The same on your own Mac, with `ffmpeg` installed:
+The same on your own Mac or Linux computer, with `clang` and `ffmpeg` installed (on Linux with `ASAN_OPTIONS=detect_leaks=0`):
 
 ```sh
 python3 -m venv .venv-dev && .venv-dev/bin/pip install -r tests/requirements.txt

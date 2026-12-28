@@ -1,10 +1,14 @@
 #pragma once
+#include <algorithm>
 #include <atomic>
 #include <cassert>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <cwchar>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <string>

@@ -8,6 +8,11 @@ static bool refuse,silent; static int first0;
 #include <sys/socket.h>
 #include <sys/select.h>
 #include <netinet/in.h>
+#ifdef __APPLE__
+#define LENGTH(x) x                                      // only a Mac's addresses have their length in front
+#else
+#define LENGTH(x)
+#endif
 #include <unistd.h>
 #include <errno.h>
 #include <signal.h>
@@ -37,7 +42,7 @@ static std::vector<std::thread> workers; HANDLE CreateThread(void*,DWORD,DWORD(*
 DWORD GetModuleFileNameW(HANDLE,wchar_t *o,DWORD) { wcscpy(o,L"\\HDD3\\Qt\\0x000000E9\\app\\SensusCarPlayReceiver.exe"); return (DWORD)wcslen(o); }
 // ---- the radio's sockets on those of this computer
 static bool air;    // without a cable: everything over IPv4
-static void there(const void *a,sockaddr_in6 &o) { memcpy(&o,a,air?16:28); if(air) { assert(((const unsigned char*)a)[0]==2 && !((const unsigned char*)a)[1]); auto &f=(sockaddr_in&)o; f.sin_len=16; f.sin_family=AF_INET; return; } assert(((const unsigned char*)a)[0]==23 && !((const unsigned char*)a)[1]); o.sin6_len=28; o.sin6_family=AF_INET6; } static void back(const sockaddr_in6 &i,void *a) { memcpy(a,&i,air?16:28); ((unsigned char*)a)[0]=air?2:23; ((unsigned char*)a)[1]=0; }
+static void there(const void *a,sockaddr_in6 &o) { memcpy(&o,a,air?16:28); if(air) { assert(((const unsigned char*)a)[0]==2 && !((const unsigned char*)a)[1]); auto &f=(sockaddr_in&)o; LENGTH(f.sin_len=16;) f.sin_family=AF_INET; return; } assert(((const unsigned char*)a)[0]==23 && !((const unsigned char*)a)[1]); LENGTH(o.sin6_len=28;) o.sin6_family=AF_INET6; } static void back(const sockaddr_in6 &i,void *a) { memcpy(a,&i,air?16:28); ((unsigned char*)a)[0]=air?2:23; ((unsigned char*)a)[1]=0; }
 static int w_start(WORD,void*) { return 0; } static unsigned w_open(int f,int t,int) { assert(f==(air?2:23)); int s=socket(air?AF_INET:AF_INET6,t,0),one=1; setsockopt(s,SOL_SOCKET,SO_REUSEADDR,&one,4); return (unsigned)s; }
 static int w_bind(unsigned s,const void *a,int n) { assert(n==(air?16:28)); sockaddr_in6 o; there(a,o); return bind((int)s,(sockaddr*)&o,n); } static int w_listen(unsigned s,int n) { return listen((int)s,n); }
 static unsigned w_accept(unsigned s,void *a,int *n) { assert(*n==28); sockaddr_in6 i; socklen_t k=28; int r=accept((int)s,(sockaddr*)&i,&k); back(i,a); return (unsigned)r; }
