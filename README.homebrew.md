@@ -4,6 +4,13 @@ An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre 
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## 1.0.11-beta • No more "Loading" on the tile, new look
+
+- New look of the connection screen, the small view and the settings, by KristupasTrr. The whole small view can now be tapped to open the full screen.
+- The words “Loading…” no longer stay on the SensusCarPlay tile after you choose **Apple CarPlay** on the driver display while all tiles on the home screen are closed. In that case the music starts and you tap the tile to open CarPlay.
+- 1.0.10 was tested in the car: choosing **Apple CarPlay** on the driver display brings the music and the running app back at once, without loading it again.
+- **The change to the tile is not tested in the car yet.**
+
 ## 1.0.10-beta • The new way of choosing Apple CarPlay now takes effect
 
 - 1.0.9 did not recognise the radio's list of sources, so everything still worked the old way: after choosing **Apple CarPlay** on the driver display the app was sometimes closed and loaded again, or an empty grey tile was left. Both the reading of the list and the reading of the choice are corrected.

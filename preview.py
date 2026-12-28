@@ -125,6 +125,17 @@ QTest.qWait(60)
 header, logo = find(root, 'header'), find(root, 'logo')
 assert header.isVisible() and (header.y(), header.height()) == (320, 179) and logo.width() == 106
 view.grabWindow().save(str(base/'out/header-tile.png'))
+# Whatever it says, the words stay above the button and all of it stays below the radio's part
+for name, state in states.items():
+    for key in good:
+        root.setProperty(key, state.get(key, 0))
+    QTest.qWait(20)
+    words, wide = find(root, 'tileWords'), find(root, 'wide')
+    assert words.mapToItem(root, QPointF(0, 0)).y() >= 499 and words.y()+words.height() <= wide.y(), (name, words.property('text'))
+    assert wide.mapToItem(root, QPointF(0, wide.height())).y() <= 499+397, name
+for key in good:
+    root.setProperty(key, states['play'].get(key, 0))
+QTest.qWait(20)
 root.setProperty('banner', 0); assert not header.isVisible()
 for key, value in dict(placeX=10, placeY=200, placeWidth=748, placeHeight=397).items():
     root.setProperty(key, value)

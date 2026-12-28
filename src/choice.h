@@ -11,13 +11,13 @@
 // The table, in the HMI's library EBLib.dll: its manager holds a chain of tables, each with a name; a table has columns with names and lines.
 namespace choice {
 enum : unsigned { Manager=0x421e6754, Kind=0x42180abc, CarPlay=0x63, Nobody=0x61, Lines=20, Columns=128, Sources=0x1f, Often=200, Look=3000 };
-enum : unsigned { Arrive=2500, Alive=1000 };              // ms: for our window to come to the front; its last sign
+enum : unsigned { Alive=1000 };                           // ms: the last sign of our window
 static unsigned at,step_,lookAt,width,table_,data_,rows;                  // the first line's number; from line to line
 static const wchar_t *why;                                  // told last
 static unsigned told;                                     // lines in the report: not without end
 static volatile unsigned ours;                            // the lines that are ours now, one bit each
 static volatile unsigned chosen;                          // when, 0 never
-static unsigned came,asked,made;
+static unsigned made;
 static volatile bool heard;                               // a choice was heard once, now or in an earlier drive
 static bool noted;
 static wchar_t file[340];
@@ -173,24 +173,17 @@ static void listen(bool count) {
     chosen=t|1;
     shared::press(1);                                     // play, and never a pause; with the music the car's source follows (route.h)
 }
-// Our window, as it is, comes to the front
+// Our window, as it is, comes on the whole screen. After Home it may be off the screen, with all four tiles closed. The radio cannot be asked
+// to open a tile: opening the app once more does nothing, and reading the tiles anew leaves "Loading" on them for good (both seen in logi44).
+// So then the phone plays, and the tile stays as it is until the driver taps it.
 static void show(unsigned window,bool seen) {
     const unsigned t=GetTickCount(),c=chosen;
-    const bool there=window && (int)(t-window)<(int)Alive;
-    if(c && c!=came) {
-        came=c; asked=0;
-        if(there && seen) { ++reopen::full; came=chosen=0; return; }
-        if(!there) { ihu_log(L"[choice] there is no window, it is opened"); reopen::direct=true; reopen::chosen=(t-reopen::Settled)|1; came=chosen=0; return; }
-        if(!reopen::looked) { reopen::looked=true; reopen::library(); }
-        if(reopen::activate && reopen::text) { ihu_log(L"[choice] our app runs off the screen, the radio is asked to show it"); reopen::open(); }
-        asked=t|1;
-    }
-    if(!asked) return;
-    if(there && seen) { ihu_log(L"[choice] our window is in front after %u ms",t-asked); ++reopen::full; }
-    else if((int)(t-asked)<(int)Arrive) return;
-    else { ihu_log(L"[choice] our window did not come, the tiles are read anew"); reopen::chosen=(t-reopen::Settled)|1; }
-    asked=0; came=0; if(chosen==c) chosen=0;
+    if(!c) return;
+    chosen=0;
+    if(!window || (int)(t-window)>=(int)Alive) { ihu_log(L"[choice] there is no window, it is opened"); reopen::direct=true; reopen::chosen=(t-reopen::Settled)|1; }
+    else if(seen) ++reopen::full;
+    else ihu_log(L"[choice] our app runs off the screen: it plays, and its tile is left as it is");
 }
 // One round of present.h
-static void step(bool here,unsigned window,bool seen) { keep(here); if(here) show(window,seen); else { chosen=0; came=asked=0; } }
+static void step(bool here,unsigned window,bool seen) { keep(here); if(here) show(window,seen); else chosen=0; }
 }

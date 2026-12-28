@@ -82,10 +82,8 @@ int main() {
     tell(0x1f,1,1); tell(0x1f,2,1); look(); assert(p==5); drain(); look(); assert(p==5); heard=false; tell(0x1f,2,1); listen(false); drain(); listen(false); look(); assert(p==5 && heard); run(300,true,1);
     // Other texts
     { unsigned v[7],m[40]; for(const wchar_t *t:{L"6,1,2,31,5,2",L"6,1,2,31,5,2,1,1",L"5,1,2,31,5,2,1",L"6,1,,31,5,22,1",L"6,1,2,31,5,2,",L"6,a,2,31,5,2,1",L"2,31,1"}) { tiles::put(m,t); assert(!numbers(m,v)); } tiles::put(m,L"6,10,2,31,97,12,1"); assert(numbers(m,v) && v[1]==10 && v[3]==31 && v[5]==12 && v[6]==1); }
-    // Our app runs off the screen: shown as it is, once, and then on the whole screen
-    { const unsigned was=reopen::full; run(500,true,2); chosen=clock_|1; run(1000,true,2); assert(opened==1 && reopen::full==was && !reopen::chosen); run(300,true,1); assert(reopen::full==was+1 && !chosen && !asked); run(9000,true,2); assert(opened==1 && !reopen::chosen); }
-    // It does not come: the tiles, as before. No window: opened at once
-    chosen=clock_|1; run(4000,true,2); assert(opened==2 && reopen::chosen && !reopen::direct && !asked && !chosen); reopen::chosen=0; run(4000,true,2); assert(!reopen::chosen);
-    shared::area->window=0; chosen=clock_|1; run(300,true,0); assert(reopen::chosen && reopen::direct && opened==2);
+    // Our app runs off the screen: it plays, and nothing else is touched. No window: opened at once
+    { const unsigned was=reopen::full; run(500,true,2); chosen=clock_|1; run(9000,true,2); assert(!opened && reopen::full==was && !reopen::chosen && !chosen); run(300,true,1); assert(reopen::full==was); }
+    shared::area->window=0; chosen=clock_|1; run(300,true,0); assert(reopen::chosen && reopen::direct && !opened);
     puts("OK");
 }
