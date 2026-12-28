@@ -96,9 +96,15 @@ int main() {
       chosen=clock_|1; run(9000,1); assert(read_==4 && opened==1 && !began); run(2000,0); door=clock_|1; run(2500,0); assert(read_==4 && opened==2); run(5000,1); opened=0;
       // "Start with the car", and the phone comes: without a window ours is opened, one that is there is left alone. It does not come: that is told
       opens=0; missing=0; run(9000,1); arrived=1; run(5000,1); assert(!arrived && !opened && full==2); run(3000,0); arrived=1; run(500,0); assert(opened==1); run(3000,1); assert(!began && !chosen && !missing); run(3000,0); arrived=1; opened=0; run(30000,0); assert(opened==2 && missing && !began && read_==4); missing=0; opened=0; run(3000,1);
+      // The driver had left it, and it sleeps: its tile is still good and is left alone. Ended meanwhile: as always
+      { const int was=read_; run(5000,1); run(4000,2); chosen=clock_|1; run(9000,2); assert(read_==was && full==2 && !opened && !closed && !began && !chosen); chosen=clock_|1; run(3000,0); assert(read_==was+1); run(3000,1); assert(!began); read_=was; full=2; opened=0; }
       // It was seen for long enough: the driver may leave it
       full=2; chosen=clock_|1; run(4000,1); run(9000,2); assert(full==2 && !closed && !opened); opens=0; }
 
+    // The HMI has read all its tiles: the one for media is loaded afterwards, once, and hears again what plays. Not when it is of an app like ours
+    { using namespace present; static unsigned app_; hear(); fourthTile=[](bool) { static int n; return ++n==1 || n==60 ? 2u : 0u; }; mediaTile=&app_; app_=1; tick=0; over=0; wanted=1; source=music=1; from=clock_; said="";
+      tick=[] { const unsigned t=clock_-from; if(t>=5500) app_=0x64; if(t>12000) over=1; }; run(0); const std::string s=said; size_t n=0,at=0; for(size_t i=0;(i=s.find("WidgetOne 1",i))!=s.npos;i++) { ++n; at=i; } size_t all=0; for(size_t i=0;(i=s.find("WidgetAll",i))!=s.npos;i++) ++all;
+      if(n!=1 || all!=2) puts(s.c_str()); assert(n==1 && all==2 && s.find("WidgetAll")<at && s.find("notifyMediaStatus 1",at)!=s.npos); events[2]=events[3]=0; fourthTile=0; mediaTile=0; mendAt=retellAt=0; wanted=0; tick=0; tiles::active=tiles::media=tiles::Unknown; tiles::looked=false; tiles::step(true,true,true); hear(); }
     // The car's Bluetooth: let go once when the phone asks, given back at the end, and after a bad end at the next start
     { using namespace release; begin(L"\\x\\"); assert(!gone && fileName==L"\\x\\bluetooth-off"); step(true); back(); assert(hear()==""); asked=1; step(false); assert(hear()==""); step(true); step(true); assert(file_ && gone && shared::area->letting); { const std::string s=hear(); if(s.empty()) puts(said.c_str()); assert(s=="tBT " || (puts(s.c_str()),0)); }
       gone=false; begin(L"\\x\\"); assert(gone); back(); assert(!gone && !file_ && !asked && !shared::area->letting); assert(hear()=="tBT "); back(); assert(hear()=="");

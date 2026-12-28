@@ -11,6 +11,21 @@ alignas(8) static unsigned face[512],name[16];            // objects of the radi
 static volatile unsigned wanted,over,source,music;          // source: the car's is CarPlay; music: the phone plays (for tiles.h)
 static unsigned on;                                       // what the radio was told last
 static unsigned (*fourthTile)(bool seen);                 // fourth.h
+// Told to read all its tiles, the HMI puts the one for media to "Loading" and starts nothing that would end it (logi40). Told to look at that
+// tile alone, it also loads what belongs into it. The radio may take the sound for a moment then: voice.h asks it back, as after the tiles.
+static const unsigned *mediaTile;                         // the app of that tile (fourth.h)
+enum : unsigned { Mend=1500, Retell=1000 };               // ms: after all the tiles; until it hears again what plays
+static unsigned mendAt,retellAt;
+static void mend() {
+    const unsigned t=GetTickCount();
+    if(mendAt && (int)(t-mendAt)>=0) {
+        mendAt=0;
+        if(mediaTile && *mediaTile==0x64) return;         // an app like ours: this would do nothing
+        tiles::post(L"NotifyUpdateHomeScreenWidgetOne",1,tiles::Number,0,L"FavouriteKey");
+        shared::area->reloaded=t|1; retellAt=(t+Retell)|1;
+    }
+    if(retellAt && (int)(t-retellAt)>=0) { retellAt=0; tiles::media=tiles::Unknown; }
+}
 static bool library() {
     HANDLE i=LoadLibraryW(L"IPILib.dll"),s=LoadLibraryW(L"NStandardLib.dll");
     const struct { HANDLE from; void *to; const wchar_t *name; } all[]={
@@ -37,13 +52,15 @@ static DWORD run(void*) {
         Sleep(100);
         if(wanted) {
             gone=0;
+            if(!on) mendAt=retellAt=0;
             if(!ready && !(ready=library())) return 1;
             if(!on) tell(1);
             if(reopen::step(shared::area->window,shared::area->seen!=0)) tiles::media=tiles::Unknown;      // the HMI was busy with its tiles
             shared::area->wantFull=reopen::full;
             const unsigned tile=fourthTile ? fourthTile(shared::area->seen!=0) : 0;
-            if(tile==2) { tiles::post(L"NotifyUpdateHomeScreenWidgetAll",0,tiles::Nothing,0,L"FavouriteKey"); shared::area->reloaded=GetTickCount()|1; }
+            if(tile==2) { tiles::post(L"NotifyUpdateHomeScreenWidgetAll",0,tiles::Nothing,0,L"FavouriteKey"); shared::area->reloaded=GetTickCount()|1; mendAt=(GetTickCount()+Mend)|1; }
             else if(tile) tiles::post(L"NotifyUpdateHomeScreenWidgetOne",3,tiles::Number,0,L"FavouriteKey");
+            mend();
             tiles::step(true,source!=0,music!=0);
             release::step(true);
         } else if(on) {

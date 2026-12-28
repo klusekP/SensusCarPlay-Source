@@ -54,6 +54,7 @@ static void opened() { trusted=false; same=0; }           // by us: the note may
 // ours. To look at that one tile does nothing with an app like ours (logi39). To read all of them, as the HMI does it for another driver's
 // profile, loads the tile of the noted app, and the HMI opens it. To be seen in the car.
 static bool waiting;
+static unsigned media;                                    // the app of the second tile, when the HMI was to read them all
 static void reload() { waiting=true; lookAt=0; }
 enum : unsigned { Nothing=0, One=1, All=2 };
 // seen: our window is on the screen. What the HMI is to be told, once: to look at the fourth tile, or at all of them
@@ -72,7 +73,8 @@ static unsigned step(bool seen) {
     }
     const bool now=waiting; waiting=false;
     if(now) {
-        ihu_log(L"[fourth] after the choice the note says app %u, number %u; ours is %u",app,number,mine);
+        media=note[2];
+        ihu_log(L"[fourth] after the choice the note says app %u, number %u; ours is %u; the tile for media is of app %u, number %u",app,number,mine,note[2],note[3]);
         if(app==App && mine && number==mine) return All;
     } else {
         if(!seen) { same=0; return Nothing; }
