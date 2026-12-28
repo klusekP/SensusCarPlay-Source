@@ -6,7 +6,6 @@ __pycache__/
 .venv*/
 # only for publishing the package
 publish.sh
-README.homebrew.md
 old-0.1.0/
 # never in here: what comes out of a car
 logi*/
