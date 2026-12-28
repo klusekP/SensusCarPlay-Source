@@ -44,6 +44,8 @@ jobs:
       - name: Nothing that comes out of a car
         run: |
           if git ls-files | grep -iE '(^|/)logi?[0-9]+/|\.(h264|heic|mov|vbf|dll|exe|bin|p7b|pem)$|(^|/)(odbiornik.*\.txt|view\.log|bluetooth\.txt|names\.txt)$'; then echo "These files must not be in here."; exit 1; fi
+      - name: The version and its notes
+        run: python3 tools/release.py check
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'

@@ -11,6 +11,7 @@ alignas(8) static unsigned face[512],name[16];            // objects of the radi
 static volatile unsigned wanted,over,source,music;          // source: the car's is CarPlay; music: the phone plays (for tiles.h)
 static unsigned on;                                       // what the radio was told last
 static unsigned (*fourthTile)(bool seen);                 // fourth.h
+static void (*list)(bool here,unsigned window,bool seen); // choice.h
 // Told to read all its tiles, the HMI puts the one for media to "Loading" and starts nothing that would end it (logi40). Told to look at that
 // tile alone, it also loads what belongs into it. The radio may take the sound for a moment then: voice.h asks it back, as after the tiles.
 static const unsigned *mediaTile;                         // the app of that tile (fourth.h)
@@ -69,6 +70,7 @@ static DWORD run(void*) {
             if(!on) mendAt=retellAt=nameAt=0;
             if(!ready && !(ready=library())) return 1;
             if(!on) tell(1);
+            if(list) list(true,shared::area->window,shared::area->seen!=0);
             if(reopen::step(shared::area->window,shared::area->seen!=0)) tiles::media=tiles::Unknown;      // the HMI was busy with its tiles
             shared::area->wantFull=reopen::full;
             const unsigned tile=fourthTile ? fourthTile(shared::area->seen!=0) : 0;
@@ -81,11 +83,11 @@ static DWORD run(void*) {
         } else if(on) {
             // A short break in the connection is not news.
             if(!gone) gone=GetTickCount()|1;
-            else if(GetTickCount()-gone>3000) { tiles::step(false,false,false); release::back(); tell(0); gone=0; reopen::arrived=0; }
-        }
+            else if(GetTickCount()-gone>3000) { if(list) list(false,0,false); tiles::step(false,false,false); release::back(); tell(0); gone=0; reopen::arrived=0; }
+        } else if(list) list(false,0,false);              // left so by a bad end: put right once
     }
     release::back();
-    if(on) { tiles::step(false,false,false); tell(0); }
+    if(on) { if(list) list(false,0,false); tiles::step(false,false,false); tell(0); }
     return 0;
 }
 }
