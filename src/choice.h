@@ -1,0 +1,150 @@
+#pragma once
+// "Apple CarPlay" in the list of sources on the driver display. When it is chosen, the HMI puts the radio's own CarPlay into the fourth tile
+// and with that ends our app, or hides it. Ours has to stay as it is and only come on the whole screen.
+// The HMI keeps the list as a table: for each line a name and the app's number, 0x63 for CarPlay. A number that it does not know makes it do
+// nothing at all with the choice, but the line stays and can be chosen. So while a phone is with us the number is another one, and we do
+// what is left to do: ask the phone to play, and bring our window to the front. In memory only; the HMI writes the table anew by itself
+// whenever its apps change, so it is looked at again and again. Whatever is not as we know it is left alone, and then all is as before (reopen.h).
+// What the driver chooses is told to the HMI as an event, in the memory that tiles.h writes to. It is read along as in wheel.h:
+//   the event NotifyDataUpdate, and among its numbers: 0x1f the list of sources, the list's app, the line from 1, 1 chosen
+// The table, in the HMI's library EBLib.dll: its manager holds a chain of tables, each with a name; a table has columns with names and lines.
+namespace choice {
+enum : unsigned { Manager=0x421e6754, Kind=0x42180abc, CarPlay=0x63, Nobody=0x61, Lines=20, Sources=0x1f, Often=200, Look=3000 };
+enum : unsigned { Arrive=2500, Alive=1000 };              // ms: for our window to come to the front; its last sign
+static unsigned at,step_,lookAt;                  // the first line's number; from line to line
+static const wchar_t *why;                                  // told last
+static unsigned told;                                     // lines in the report: not without end
+static volatile unsigned ours;                            // the lines that are ours now, one bit each
+static volatile unsigned chosen;                          // when, 0 never
+static unsigned came,asked,made;
+static bool word(unsigned from,unsigned &v) { return fourth::get(from,&v,4); }
+static bool same(unsigned from,const char *name) {
+    // At any address: what is read has to begin at a multiple of four
+    unsigned v[8]; const unsigned off=from&3; unsigned n=0; while(name[n]) ++n;
+    if(from<0x10000 || off+n+1>sizeof v || !fourth::get(from-off,v,(off+n+4)&~3u)) return false;
+    const char *p=(const char*)v+off;
+    for(unsigned i=0;i<=n;i++) if(p[i]!=name[i]) return false;
+    return true;
+}
+static bool no(const wchar_t *what) { if(why!=what && told<40) { ++told; why=what; ihu_log(L"[choice] the list on the driver display is left alone: %s",what); } at=0; ours=0; return false; }
+// The table of that name
+static unsigned table(unsigned manager) {
+    unsigned cell=0;
+    if(!word(manager+4,cell)) return 0;
+    for(int i=0;i<1000 && cell;i++) {
+        unsigned c[3],e[2];
+        if(!fourth::get(cell,c,12) || !fourth::get(c[2],e,8)) return 0;
+        if(same(e[0],"DIMChart_SourceListDB")) return e[1];
+        cell=c[1];
+    }
+    return 0;
+}
+// Where a column stands in a line. kinds: four bits for each, the first one the highest. Small ones share a word
+static unsigned place(const unsigned *kinds,unsigned which,unsigned &kind) {
+    unsigned off=0,before=99,run=0;
+    for(unsigned i=0;i<=which;i++) {
+        kind=kinds[i/8]>>(7-i%8)*4&15;
+        const unsigned most=kind==1 ? 24 : kind==5 ? 4 : kind==4 || kind==6 ? 2 : 1;
+        if(i && kind==before && run+1<most) ++run; else { if(i) off+=4; run=0; }
+        before=kind;
+    }
+    return off;
+}
+static bool find() {
+    unsigned m=0,strings[3],unit=0,db=0,t[17],plan[24];
+    if(!fourth::hmi && !fourth::find()) return no(L"no HMI");
+    // Only in the very program that was looked at (fourth.h)
+    unsigned note[8];
+    if(!fourth::place(note)) { fourth::drop(); return no(L"not the HMI we know, or not ready"); }
+    if(!word(Manager,m) || !m || !fourth::get(m+0x3c,strings,8) || !strings[0] || !word(m+0x54,unit) || unit>16) return no(L"no manager");
+    if(!(db=table(m))) return no(L"not made yet");
+    if(!fourth::get(db,t,sizeof t) || t[0]!=Kind) return no(L"another kind of table");
+    const unsigned columns=t[0x14/4],lines=t[0x18/4],size=t[0x34/4],data=t[0xc/4],head=t[0x3c/4];
+    if(!(t[0x38/4]&255) || !data) return no(L"still empty");
+    if(!columns || columns>32 || lines<Lines || lines>200 || size<4 || size>400 || size&3) return no(L"another size");
+    // Behind three words: the columns' kinds, eight in a word, and then their names, as numbers in the list of all texts
+    const unsigned kinds=(columns-1)/8+1,names=unit==1 ? columns : (columns+1)/2;
+    if(kinds+names>24 || !fourth::get(head+12,plan,(kinds+names)*4)) return no(L"no plan");
+    for(unsigned i=0;i<columns;i++) {
+        const unsigned id=unit==1 ? plan[kinds+i] : plan[kinds+i/2]>>(i&1 ? 0 : 16)&0xffff;
+        if(!same(strings[1]+unit*id,"appid")) continue;
+        unsigned kind=0; const unsigned off=place(plan,i,kind);
+        if((kind && kind!=3) || off+4>size) return no(L"another kind of number");
+        at=data+off; step_=size; why=0;
+        if(told<40) ihu_log(L"[choice] the list on the driver display is found: column %u of %u, %u lines of %u bytes",i,columns,lines,size);
+        return true;
+    }
+    return no(L"no such column");
+}
+// here: a phone is with us
+static void keep(bool here) {
+    const unsigned t=GetTickCount();
+    // The end is not put off
+    if((here || !ours) && lookAt && (int)(t-lookAt)<(int)(at ? (unsigned)Often : (unsigned)Look)) return;
+    if((!here && !ours && made) || fourth::never || !quiet::readOf || !quiet::writeOf) return;
+    lookAt=t|1;
+    // Its place is asked for anew each time the numbers do not look like apps: the HMI may have begun anew
+    if(!at && !find()) return;
+    unsigned mine=0,changed=0;
+    for(unsigned i=0;i<Lines;i++) {
+        unsigned v=0; DWORD n=0;
+        if(!word(at+i*step_,v) || v>0xffff) { fourth::drop(); no(L"it has gone"); return; }
+        const unsigned from=here ? CarPlay : Nobody,to=here ? Nobody : CarPlay;
+        if(v==from) {
+            if(!quiet::writeOf(fourth::hmi,(void*)(size_t)(at+i*step_),&to,4,&n) || n!=4) { no(L"it cannot be written"); return; }
+            v=to; ++changed;
+        }
+        if(v==Nobody) mine|=1u<<i;
+    }
+    if(changed && told<40) { ++told; ihu_log(L"[choice] Apple CarPlay on the driver display is %s, lines %x",here ? L"ours" : L"the radio's again",here ? mine : 0); }
+    ours=here ? mine : 0; made=1;
+}
+// The event stays where it was put, also after the HMI has taken it. count: a phone is with us
+static unsigned held;
+static void listen(bool count) {
+    const volatile unsigned *q=__atomic_load_n(&tiles::queue,__ATOMIC_ACQUIRE);
+    if(!q) return;
+    static const char name[]="NotifyDataUpdate";
+    const unsigned written=q[1];
+    unsigned line=0,end=0;
+    for(unsigned i=4;i<4+128 && !line;i++) {
+        if(q[i]!=16 || q[i+1]!=('N'|'o'<<16)) continue;
+        bool is=true;
+        for(unsigned k=0;k<8 && is;k++) is=q[i+1+k]==((unsigned)name[k*2]|(unsigned)name[k*2+1]<<16);
+        if(!is) continue;
+        for(unsigned k=i+9;k<i+17;k++) if(q[k]==Sources && q[k+3]==1 && q[k+2]-1<Lines) { line=q[k+2]; end=(k+4-4)*4; break; }
+    }
+    // What stands behind the end of the news is old, or still being written
+    if(line && written && written<end) return;
+    const unsigned now=!line ? 0 : line|(written ? 0x100 : 0x200);
+    // Taken by the HMI is no news. Written again is, even when it is the same line
+    const bool fresh=now && now!=held && !(held==(line|0x100) && now==(line|0x200));
+    held=now;
+    if(!fresh || !count) return;
+    const bool us=ours>>(line-1)&1;
+    ihu_log(L"[choice] line %u was chosen on the driver display, ours: %u",line,(unsigned)us);
+    if(!us) return;
+    chosen=GetTickCount()|1;
+    shared::press(1);                                     // play, and never a pause; with the music the car's source follows (route.h)
+}
+// Our window, as it is, comes to the front
+static void show(unsigned window,bool seen) {
+    const unsigned t=GetTickCount(),c=chosen;
+    const bool there=window && (int)(t-window)<(int)Alive;
+    if(c && c!=came) {
+        came=c; asked=0;
+        if(there && seen) { ++reopen::full; came=chosen=0; return; }
+        if(!there) { ihu_log(L"[choice] there is no window, it is opened"); reopen::direct=true; reopen::chosen=(t-reopen::Settled)|1; came=chosen=0; return; }
+        if(!reopen::looked) { reopen::looked=true; reopen::library(); }
+        if(reopen::activate && reopen::text) { ihu_log(L"[choice] our app runs off the screen, the radio is asked to show it"); reopen::open(); }
+        asked=t|1;
+    }
+    if(!asked) return;
+    if(there && seen) { ihu_log(L"[choice] our window is in front after %u ms",t-asked); ++reopen::full; }
+    else if((int)(t-asked)<(int)Arrive) return;
+    else { ihu_log(L"[choice] our window did not come, the tiles are read anew"); reopen::chosen=(t-reopen::Settled)|1; }
+    asked=0; came=0; if(chosen==c) chosen=0;
+}
+// One round of present.h
+static void step(bool here,unsigned window,bool seen) { keep(here); if(here) show(window,seen); else { chosen=0; came=asked=0; } }
+}

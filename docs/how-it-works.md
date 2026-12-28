@@ -116,6 +116,12 @@ list of apps, and the HMI is told `NotifyUpdateHomeScreenWidgetOne`. Any other b
 When the radio opens an app like ours it gives it the sound (source 92), and CarPlay loses it; the music stopped some seconds after the window had come back. Within 30 seconds after such an opening, and only when our window has just come to its place, that is not taken for a choice of the driver: CarPlay is asked for as the source again (voice.h, route.h), three times at most.
 
 
+**Our app stays open** (since 1.0.9, [choice.h](../src/choice.h); not tried in the car yet). The HMI keeps the list on the driver display as a table in memory, with an app's number for each line: `0x63` for CarPlay.
+It is this number that makes it swap the tile and end our app. With a number it does not know, it does nothing with the choice. So while a phone is with us that line has `0x61`, and it gets `0x63` back when the phone
+has gone. The HMI makes the table anew whenever its apps change, so it is looked at five times a second. The choice itself is read from the memory for events between the radio's programs: `NotifyDataUpdate` with
+`0x1f` for this list, and the line. Then the phone is asked to play, the car's source follows, and our window comes on the whole screen as it is. The table is found by its name and that of its column, and only in the build of the HMI
+that we know; otherwise everything is as described above.
+
 **Calls** (since 0.21.0 as the radio's own CarPlay has them; they work in the car, a V90CC with IHU 3.2). The iPhone is offered 8, 16 and 24 kHz only: with 32 kHz, which it chose before,
 the "Voice Output" refused the format, took 48 kHz instead and then stopped after a second. The radio is asked for its sound (kind `0x11`), the microphone's driver is told of the
 call with `waveInMessage` (`0x6b` 2, `0x75` 1 for a wide band, `0x64` to begin with the removal of the echo), and both run at the phone's rate; afterwards `0x65`, `0x75` 0, `0x6b` 0.

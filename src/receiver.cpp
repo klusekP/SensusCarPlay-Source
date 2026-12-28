@@ -21,6 +21,7 @@ static unsigned begun;
 #include "route.h"
 #include "wheel.h"
 #include "present.h"
+#include "choice.h"
 #include "places.h"
 #include "call.h"
 using namespace check;
@@ -109,7 +110,7 @@ static int work(bool byRadio) {
       DeleteFileW(file); }
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[receiver] SensusCarPlay 1.0.8-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
+    ihu_log(L"[receiver] SensusCarPlay 1.0.9-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
     if(byRadio) ihu_log(L"[service] %u words, %s; its window was seen to open before: %u",(unsigned)service::argc,service::state==1 ? L"reported to the radio" : service::state ? L"NOT reported" : L"the radio's Qt does not come back",(unsigned)boot::proof);
     const bool old=boot::update();
     unsigned looked=begun,nowAt=0;
@@ -128,7 +129,7 @@ static int work(bool byRadio) {
     }
     plane::begin(base);
     release::begin(base);
-    fourth::begin(base); reopen::opens=fourth::opened; reopen::reload=fourth::reload; present::fourthTile=fourth::step; present::mediaTile=&fourth::media; present::ourNumber=&fourth::mine;
+    fourth::begin(base); reopen::opens=fourth::opened; reopen::reload=fourth::reload; present::fourthTile=fourth::step; present::mediaTile=&fourth::media; present::ourNumber=&fourth::mine; present::list=choice::step; wheel::also=choice::listen;
     HANDLE thread[4]={};
     if(!status.problem) {
         const u8 *at=0;
