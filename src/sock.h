@@ -23,7 +23,11 @@ static void setPort(Address &a,unsigned port) { a.b[2]=(unsigned char)(port>>8);
 static int fault() { return errno; }
 static bool start() { return true; }
 static S raw(bool udp) { return ::socket(four?AF_INET:AF_INET6,udp?SOCK_DGRAM:SOCK_STREAM,0); }
+#ifdef __APPLE__
 static Address any() { Address a={}; a.b[0]=(unsigned char)size(); a.b[1]=four?AF_INET:AF_INET6; return a; }
+#else
+static Address any() { Address a={}; a.b[0]=four?AF_INET:AF_INET6; return a; }
+#endif
 static void close(S s) { if(s!=None) ::close((int)s); }
 static bool bind(S s,const Address &a) { int one=1; ::setsockopt((int)s,SOL_SOCKET,SO_REUSEADDR,&one,4); return !::bind((int)s,(const sockaddr*)a.b,size()); }
 static bool listen(S s) { return !::listen((int)s,4); }

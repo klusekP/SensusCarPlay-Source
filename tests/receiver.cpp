@@ -8,6 +8,7 @@ static bool refuse,silent; static int first0;
 #include <sys/socket.h>
 #include <sys/select.h>
 #include <netinet/in.h>
+#include <fcntl.h>
 #ifdef __APPLE__
 #define LENGTH(x) x                                      // only a Mac's addresses have their length in front
 #else
@@ -53,7 +54,7 @@ static int w_from(unsigned s,void *p,int n,int,void *a,int*) { sockaddr_in6 i; s
 static unsigned short bonjour; static int asks; static unsigned long e_echo(HANDLE,DWORD to,const void*,WORD n,const void*,void *r,DWORD,DWORD ms) { assert(n==8 && (to&0xffffff)==0x37a8c0); usleep(1000); auto *w=(unsigned*)r; w[0]=to; w[1]=0; if(to>>24==13 || to>>24==1) return 1; w[1]=11010; return 0; } static HANDLE e_open() { return (HANDLE)0x71; } static BOOL e_close(HANDLE h) { assert(h==(HANDLE)0x71); return 1; }
 static unsigned e_none(void*,unsigned*) { return 1; }
 static int w_to(unsigned s,const void *p,int n,int,const void *a,int) { sockaddr_in6 o; there(a,o); if(air) { auto &f=(sockaddr_in&)o; if(ntohs(f.sin_port)==5353) { ++asks; const unsigned ip=ntohl(f.sin_addr.s_addr); assert(ip>>8==0xc0a837 || ip==0xe00000fb || ip==0x7f000001); if(ip!=0xc0a8370d && ip!=0x7f000001) return n; f.sin_port=htons(bonjour); f.sin_addr.s_addr=htonl(INADDR_LOOPBACK); } } return (int)sendto((int)s,p,(size_t)n,0,(sockaddr*)&o,air?16:28); }
-static int w_close(unsigned s) { return close((int)s); } static int w_control(unsigned,long c,unsigned*) { assert(c==(long)0x8004667e); return 0; } static int w_option(unsigned,int,int,const void*,int) { return 0; } static int w_error() { return errno==EINPROGRESS?10035:errno; }
+static int w_close(unsigned s) { return close((int)s); } static int w_control(unsigned s,long c,unsigned *on) { assert(c==(long)0x8004667e); const int f=fcntl((int)s,F_GETFL); return fcntl((int)s,F_SETFL,*on?f|O_NONBLOCK:f&~O_NONBLOCK); } static int w_option(unsigned,int,int,const void*,int) { return 0; } static int w_error() { return errno==EINPROGRESS?10035:errno; }
 static int refs; static bool announced,seen,resolved,addressed,recorded; static int listed,which; static std::vector<std::string> numbers;
 static int w_select(int,void *r,void *w,void*,const void *t) { auto tv=(const int*)t; fd_set a,b; FD_ZERO(&a); FD_ZERO(&b); int top=0; auto s=(sock::Set*)r,x=(sock::Set*)w; sock::Set pretended={}; const bool finder=s && s->count && s->s[0]>=1000;
     if(finder) { Sleep(100); for(unsigned i=0;i<s->count;i++) { unsigned k=s->s[i]-1000; if((k==1 && !announced) || (k==2 && !seen && GetTickCount()>9000) || (k==3 && !resolved) || (k==4 && !addressed) || (k==5 && listed<2) || (k==6 && !recorded)) pretended.s[pretended.count++]=s->s[i]; } *s=pretended; return (int)s->count; }
