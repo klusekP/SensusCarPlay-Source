@@ -20,6 +20,8 @@ struct Area {
     unsigned wantFull;                                   // goes up when the window shall come on the whole screen (reopen.h)
     unsigned letting;                                    // since when the car's Bluetooth is letting go of the phone, 0: it has, or nobody asked (release.h, wheel.h)
     unsigned serving;                                    // the last sign of the receiver that the radio has started (boot.h)
+    unsigned opened,reloaded,regain;                     // when the window was opened anew after a choice, when the radio was told to read its tiles anew (reopen.h), 0 never; how often the source is to be asked back (voice.h)
+    unsigned moved;                                      // when the window last came to a place on the screen (main.cpp)
     unsigned calls;                                      // that went to another output (voice.h)
     struct { unsigned stop,step,error,beat,done,hotspot,devices,knocks,tries,way,far; } blue; // CarPlay without a cable (bluetooth.h, hotspot.h)
     // on: the app wants it without a cable. The rest is what the phone is told of the receiver; known: it is there
@@ -35,7 +37,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea22");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea23");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;

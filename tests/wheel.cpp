@@ -1,7 +1,7 @@
 // src/wheel.h and src/present.h against a pretended radio, which calls its own CarPlay as the real one does.
 #include <ihu/ihu.h>
 namespace quiet { static volatile int wanted,named; static volatile unsigned turn; }
-namespace shared { static struct { unsigned window,seen,wantFull,letting; } room_, *area=&room_; static std::vector<unsigned> pressed; static void press(unsigned v) { pressed.push_back(v); } }
+namespace shared { static struct { unsigned window,opened,reloaded,seen,wantFull,letting; } room_, *area=&room_; static std::vector<unsigned> pressed; static void press(unsigned v) { pressed.push_back(v); } }
 #include "../src/wheel.h"
 #include "../src/present.h"
 static unsigned events[0x40010]; static int locks,rings; static bool free_=true,events_;
@@ -88,11 +88,14 @@ int main() {
       // It is gone already; it does not end; the driver goes on to something else at once
       run(1500,0); door=clock_|1; run(2500,0); assert(opened==2 && closed==1); run(5000,1); door=clock_|1; run(9000,2); assert(closed==2 && opened==2 && !door && !closing); door=clock_|1; run(300,2); door=0; run(5000,2); assert(closed==2 && opened==2);
       door=chosen=clock_|1; run(1500,0); run(1500,0); assert(opened==3 && closed==2); run(9000,1); assert(!door && !began);
-      // Chosen, and our window is hidden but goes on: asked to come forward once, and never ended: it plays the sound (logi38)
-      static int told_,hid_; opens=[] { ++told_; }; hides=[] { ++hid_; }; opened=closed=0; full=0; run(2000,1); chosen=clock_|1; run(2600,2); assert(full==1 && !closed && told_==1 && hid_==1); run(9000,1); assert(!began && !chosen && !closed && !opened);
-      chosen=clock_|1; run(60000,2); assert(full==2 && !closed && !opened && !began && !chosen && !door);
+      // Chosen, and our window is hidden but goes on: the HMI is to read its tiles anew, once, and nothing is ended: it plays the sound (logi38)
+      static int told_,read_; opens=[] { ++told_; }; reload=[] { ++read_; }; opened=closed=0; full=0; run(2000,1); chosen=clock_|1; run(2600,2); assert(full==1 && !closed && read_==1 && !told_); shared::area->opened=0; assert(run(9000,1)==1); assert(!began && !chosen && !closed && !opened && shared::area->opened);
+      chosen=clock_|1; run(60000,2); assert(full==2 && read_==2 && !closed && !opened && !began && !chosen && !door);
+      // The window is gone: the HMI opens it with its tiles, or, if it does not, we do. The window that is seen all the time is left alone
+      run(9000,1); chosen=clock_|1; run(3000,0); assert(read_==3 && !opened); shared::area->opened=0; run(3000,1); assert(!opened && !began && shared::area->opened); chosen=clock_|1; run(5500,0); assert(read_==4 && !opened); run(1500,0); assert(opened==1 && told_==1); run(3000,1); assert(!began && opened==1);
+      chosen=clock_|1; run(9000,1); assert(read_==4 && opened==1 && !began); run(2000,0); door=clock_|1; run(2500,0); assert(read_==4 && opened==2); run(5000,1); opened=0;
       // "Start with the car", and the phone comes: without a window ours is opened, one that is there is left alone. It does not come: that is told
-      opens=hides=0; missing=0; run(9000,1); arrived=1; run(5000,1); assert(!arrived && !opened && full==2); run(3000,0); arrived=1; run(500,0); assert(opened==1); run(3000,1); assert(!began && !chosen && !missing); run(3000,0); arrived=1; opened=0; run(30000,0); assert(opened==2 && missing && !began); missing=0; opened=0; run(3000,1);
+      opens=0; missing=0; run(9000,1); arrived=1; run(5000,1); assert(!arrived && !opened && full==2); run(3000,0); arrived=1; run(500,0); assert(opened==1); run(3000,1); assert(!began && !chosen && !missing); run(3000,0); arrived=1; opened=0; run(30000,0); assert(opened==2 && missing && !began && read_==4); missing=0; opened=0; run(3000,1);
       // It was seen for long enough: the driver may leave it
       full=2; chosen=clock_|1; run(4000,1); run(9000,2); assert(full==2 && !closed && !opened); opens=0; }
 

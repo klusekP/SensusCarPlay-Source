@@ -338,6 +338,7 @@ private:
       ihu_log(L"[host] place %d,%d %d x %d, free from %d,%d, state %u", l.x, l.y, l.w, l.h, l.free_x, l.free_y, l.state);
       if (visible) {
         place = l;
+        if (shared::area && (l.state == TILE || l.state == FULL)) shared::area->moved = GetTickCount()|1;
         int banner = 0;                                  /* there the unit takes the touches: room for a title */
         if (l.state == TILE && l.free_y > l.y && l.free_y < l.y + l.h) { banner = l.free_y - l.y; place.y += banner; place.h -= banner; }
         if (place.w > SCREEN_W) place.w = SCREEN_W;

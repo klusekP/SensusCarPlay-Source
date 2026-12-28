@@ -211,6 +211,26 @@ static unsigned silent=20000;
 // Until the car's Bluetooth has let go of the phone it may keep the output for voices. The answer can be missed: then it is not waited for longer
 enum : unsigned { LetGoMost=2500 };
 static bool letGo() { const unsigned l=area->letting; return !l || (int)(GetTickCount()-l)>=(int)LetGoMost; }
+// The radio gives the sound to an app of the kind that it opens (92), and to the radio when it reads its tiles anew. After a choice of CarPlay
+// that is our own window, and nobody has chosen another source (logi39: the music stopped 3 to 9 seconds after the window had come back).
+// 1: it is asked back, -1: not known yet, 0: the driver has chosen. at: when the source changed
+enum : int { AppSource=0x92, Reopened=30000, Reloaded=3000, Near=1200, Most=3 };
+// Signed: a time that is never 0 may lie a millisecond ahead
+static int since(unsigned now,unsigned then) { return (int)(now-then); }
+static int notChosen(unsigned now,unsigned at) {
+    static unsigned of; static int count;
+    const unsigned o=area->opened,r=area->reloaded,m=area->moved;
+    if(!o || since(now,o)>Reopened) return 0;
+    if(o!=of) { of=o; count=0; }
+    if(count>=Most) return 0;
+    bool ours_=r && since(at,r)>-100 && since(at,r)<Reloaded;
+    if(!ours_ && (area->source&255)!=AppSource) return 0;
+    if(!ours_ && m) { const int d=since(m,at); ours_=d<Near && d>-Near; }
+    if(!ours_) return since(now,at)<Near ? -1 : 0;
+    ++count;
+    return 1;
+}
+static void askBack() { ihu_log(L"[lent] the radio has given the sound to source %x by itself: it is asked back",area->source&255); __atomic_store_n(&area->regain,area->regain+1,__ATOMIC_RELEASE); }
 static bool playLent() {
     static short samples[Buffers][Frames*2],mixed[Frames*2]; static Header header[Buffers];
     Sound &s=area->sound[0];
@@ -222,6 +242,8 @@ static bool playLent() {
     unsigned d=named(s.call ? L"Voice Output" : L"RG Output"),heard=lent::answers,source=area->source;
     if(d==~0u) d=device(4);
     bool stuck=false,arrived=(source&255)==0x5d;          // the radio's source is CarPlay
+    unsigned changed=0,backAt=0;                          // when it went to another one; when it was asked back
+    if(s.kind==1 && !arrived && source && area->opened && since(began,area->opened)<Reopened && ((source&255)==AppSource || (area->reloaded && since(began,area->reloaded)<2*Reloaded))) askBack();
     const Format tries[]={{1,(WORD)s.channels,s.rate,s.rate*s.channels*2,(WORD)(s.channels*2),16,0},{1,2,48000,192000,4,16,0},{1,2,44100,176400,4,16,0}};
     HANDLE out=0; unsigned k=0,written=0; int e=1; bool good=true; unsigned c,rate,in,came,ended;
 next:
@@ -237,6 +259,7 @@ next:
     for(unsigned i=0;i<Buffers;i++) { header[i]=Header{}; header[i].data=(char*)samples[i]; header[i].length=part*c*2; if((e=wPrepare(out,&header[i],sizeof(Header)))) { ihu_log(L"[lent] buffer: %d",e); good=false; } header[i].flags|=Done; }
     callNew=false;                                        // the radio has been asked already
     in=s.in; came=GetTickCount(); ended=0;
+    bool lost=false;
     for(unsigned i=0;good;i=(i+1)%Buffers) {
         volatile DWORD *flags=&header[i].flags;
         const unsigned t=GetTickCount();
@@ -250,10 +273,13 @@ next:
         // The driver has chosen something else, the radio for example. The first second may still be our own doing.
         if(s.kind==1 && area->source!=source) {
             const unsigned asked=__atomic_load_n(&area->asked,__ATOMIC_ACQUIRE);
-            if((area->source&255)==0x5d) { source=area->source; arrived=true; ihu_log(L"[lent] the car's source is CarPlay now"); }
+            if((area->source&255)==0x5d) { source=area->source; arrived=true; changed=backAt=0; ihu_log(L"[lent] the car's source is CarPlay now"); }
             else if(!source || (!arrived && (now-began<1000 || (asked && now-asked<4500)))) source=area->source;
-            else { ihu_log(L"[lent] the car plays another source now"); wanted=false; __atomic_store_n(&area->taken,area->taken+1,__ATOMIC_RELEASE); break; }
-        }
+            else if(!changed) changed=now|1;
+            if(changed && area->source!=source) { const int n=notChosen(now,changed); if(n>0) { askBack(); source=area->source; backAt=now|1; changed=0; } else if(!n) lost=true; }
+        } else changed=0;
+        if(backAt && since(now,backAt)>4500 && (area->source&255)!=0x5d) lost=true;
+        if(lost) { ihu_log(L"[lent] the car plays another source now"); wanted=false; __atomic_store_n(&area->taken,area->taken+1,__ATOMIC_RELEASE); break; }
         if(heard!=lent::answers) { heard=lent::answers; ihu_log(L"[lent] the radio has something to say"); }
         // The phone sends all the time. Without this the radio would stay quiet when the receiver has gone.
         if(now-came>silent) { ihu_log(L"[lent] nothing comes from the phone"); wanted=false; break; }

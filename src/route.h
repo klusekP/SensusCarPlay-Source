@@ -50,7 +50,7 @@ static void back() {
     before=0;
 }
 static DWORD run(void*) {
-    unsigned seen=session::played,failed=0,gone=0;
+    unsigned seen=session::played,failed=0,gone=0,again=shared::area->regain;
     if(!library()) return 1;
     while(!over) {
         Sleep(50);
@@ -64,6 +64,12 @@ static DWORD run(void*) {
                 __atomic_store_n(&shared::area->asked,GetTickCount()|1,__ATOMIC_RELEASE);
                 if(ask(CarPlay) && reached(CarPlay,Patience)) { before=old; failed=0; } else ++failed;
             }
+        }
+        // The radio has given the sound away while it opened our app: that was not the driver (voice.h)
+        const unsigned back_=__atomic_load_n(&shared::area->regain,__ATOMIC_ACQUIRE);
+        if(again!=back_) {
+            again=back_;
+            if(quiet::source && failed<2 && number()!=CarPlay) { __atomic_store_n(&shared::area->asked,GetTickCount()|1,__ATOMIC_RELEASE); if(ask(CarPlay)) reached(CarPlay,Patience); }
         }
         // The radio may go back on its own when the phone is unplugged: a moment for that.
         if(quiet::wanted || !before) gone=0;

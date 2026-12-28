@@ -104,9 +104,12 @@ registered for media sound (`AudioPriority = 0`) in the place for other apps (`C
 To an app with media sound the car's Qt hands three buttons as keys (play, next, previous). They go to the phone as the "Media" device of `/info`.
 
 In the car (0.21.1) the radio never told its CarPlay so for that tile, and it did not end our window either: it only hid it. So since 1.0.1 a window that is hidden after
-the choice is asked to come on the whole screen; ending and opening it anew (1.0.1, 1.0.2) left it hidden and silent, so since 1.0.3 it is left alone, and the HMI is told once to look at the fourth tile anew (not yet proven in the car). The HMI also keeps a note of the app in each tile
+the choice is asked to come on the whole screen; ending and opening it anew (1.0.1, 1.0.2) left it hidden and silent, so since 1.0.3 it is left alone, and never ended. Opened by us, it can stay behind the radio's own empty CarPlay, as the HMI does not know of it (logi39). So since 1.0.6 the HMI is first told `NotifyUpdateHomeScreenWidgetAll`: it reads its notes of all four tiles anew and opens the app of the fourth, which is ours. Only if no window comes within 4 seconds do we open it. Not tried in the car yet. The HMI also keeps a note of the app in each tile
 ([fourth.h](../src/fourth.h)). Once our window is seen, the note of the fourth tile is put back to our app's number, which is learnt when the app was opened from the
 list of apps, and the HMI is told `NotifyUpdateHomeScreenWidgetOne`. Any other build of the HMI is left alone. Not tried in the car yet.
+
+When the radio opens an app like ours it gives it the sound (source 92), and CarPlay loses it; the music stopped some seconds after the window had come back. Within 30 seconds after such an opening, and only when our window has just come to its place, that is not taken for a choice of the driver: CarPlay is asked for as the source again (voice.h, route.h), three times at most.
+
 
 **Calls** (since 0.21.0 as the radio's own CarPlay has them; they work in the car, a V90CC with IHU 3.2). The iPhone is offered 8, 16 and 24 kHz only: with 32 kHz, which it chose before,
 the "Voice Output" refused the format, took 48 kHz instead and then stopped after a second. The radio is asked for its sound (kind `0x11`), the microphone's driver is told of the
