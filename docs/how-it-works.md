@@ -76,11 +76,16 @@ Then the app asks for it in two other ways. This is still open.
 Calls, and the assistant while the radio plays, use the way of the car's own CarPlay since 0.15.0 ([lent.h](../src/lent.h)): the car quiets its own
 sound until we say that it is over. The phone is told in the same words as well: sound that another source gets is borrowed for 30 seconds,
 then taken. At first the voice output took no sound in a call; that was solved in 0.21.0, see "Calls" below. Once the driver has chosen the radio,
-the car refuses us its media sound, so since 0.15.1 music goes the same way as short sounds. That is not tried yet.
+the car refuses us its media sound, so since 0.15.1 music went the same way as short sounds. In the car that works, but the music sounds poor.
 
 Since 0.16.0 the app also asks the radio to make CarPlay its source while the phone plays music (`src/route.h`), with the message that the radio's own
 CarPlay sends for it. Then choosing the radio is a change of source, and the phone is told to stop. The source that played before is asked for again when
-the phone has gone. In the car this works, within 0.2 seconds. If the radio refuses twice, the way described above stays.
+the phone has gone. In the car this works, within 0.2 to 0.6 seconds. If the radio refuses twice, the way described above stays.
+
+The radio's own CarPlay plays music on the output "Compress Audio Output" and only short sounds on "RG Output", the one for directions, and for music it asks for nothing but the
+source. Until 1.0.6 our music went to "RG Output" even while CarPlay was the source. Since 1.0.7 the app waits up to 2 seconds for the source and then plays on
+"Compress Audio Output" at the phone's rate, without asking for the sound of short ones. If CarPlay does not become the source, or that output does not open or takes nothing, music goes the
+old way. "Music output" in the tab Test chooses the old way by hand (the file `data\music-old`). Not tried in the car yet: the radio could keep that output silent, which the app would not notice.
 
 While CarPlay is the source, the radio hands the buttons for next, previous and play only to its own CarPlay; to the app comes no key at all (seen in the
 car with 0.16.0). Since 0.17.0 they are read along where the radio's programs call each other (`src/wheel.h`). The radio's own CarPlay also tells

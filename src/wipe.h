@@ -20,6 +20,9 @@ static unsigned run(const wchar_t *base) {
         const wchar_t *stay=L"autostart"; i=0;
         while(stay[i] && entry.cFileName[i]==stay[i]) ++i;
         if(!stay[i]) continue;
+        stay=L"music-old"; i=0;
+        while(stay[i] && entry.cFileName[i]==stay[i]) ++i;
+        if(!stay[i]) continue;
         wsprintfW(path,L"%sdata\\%s",base,entry.cFileName);
         if(!DeleteFileW(path)) ++left;
     } while(FindNextFileW(h,&entry));

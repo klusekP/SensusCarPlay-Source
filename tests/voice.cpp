@@ -22,7 +22,7 @@ static std::vector<short> heard; static std::atomic<int> queued; static std::mut
 static std::atomic<int> named_[3],stall{-1},opened_{-1}; static int p_open(HANDLE *h,unsigned d,const Format *f,DWORD,DWORD,DWORD) { opened_=(int)d; if(d<3) { ++named_[d]; if(d==2 ? f->channels!=1 || f->rate!=24000 : f->rate!=48000) return 1; *h=(HANDLE)5; return 0; } assert(f->channels==2 && f->bytes==f->rate*4); ++opens[d-10]; if(f->rate!=48000) return 1; *h=(HANDLE)3; return 0; }
 static int p_ok(HANDLE,Header*,unsigned) { return 0; } static int p_ok1(HANDLE) { return 0; }
 static std::vector<Header*> line; static void player() { for(;;) { Header *h=0; { std::lock_guard<std::mutex> l(hm); if(!line.empty()) { h=line[0]; line.erase(line.begin()); heard.insert(heard.end(),(short*)h->data,(short*)(h->data+h->length)); } } Sleep(h && h->length==960 ? 20 : 10); if(h) __atomic_fetch_or(&h->flags,Done,__ATOMIC_RELEASE); } }
-static int p_write(HANDLE,Header *h,unsigned) { if(stall>=0 && opened_==stall) return 0; std::lock_guard<std::mutex> l(hm); line.push_back(h); return 0; }
+static std::vector<Header*> held; static int p_write(HANDLE,Header *h,unsigned) { std::lock_guard<std::mutex> l(hm); if(stall>=0 && opened_==stall) { held.push_back(h); return 0; } line.push_back(h); return 0; }
 static std::string orders; static std::atomic<unsigned> micRate_{16000}; static int r_message(HANDLE h,unsigned what,DWORD v,DWORD) { assert(h==(HANDLE)10); char b[20]; snprintf(b,20,"%x:%u ",what,(unsigned)v); std::lock_guard<std::mutex> l(m); orders+=b; return 0; }
 static std::vector<Header*> empty_; static int r_open(HANDLE *h,unsigned d,const Format *f,DWORD,DWORD,DWORD) { assert(d==10 && f->rate==(area->sound[0].call ? 24000 : 16000) && f->channels==1); micRate_=f->rate; *h=(HANDLE)4; return 0; } static int r_add(HANDLE,Header *h,unsigned) { std::lock_guard<std::mutex> l(hm); empty_.push_back(h); return 0; } static int r_reset(HANDLE) { std::lock_guard<std::mutex> l(hm); empty_.clear(); return 0; }
 static void recorder() { int at=0; for(;;) { Sleep(20); std::lock_guard<std::mutex> l(hm); if(empty_.empty()) continue; auto h=empty_[0]; empty_.erase(empty_.begin()); for(unsigned i=0;i<h->length/2;i++) ((short*)h->data)[i]=(short)(8000*sin(2*M_PI*400*at++/micRate_)*micLoud/8000); h->recorded=h->length; __atomic_fetch_or(&h->flags,Done,__ATOMIC_RELEASE); } }
@@ -39,9 +39,10 @@ static void open(int i,unsigned kind,unsigned rate,unsigned channels) { auto &s=
 static void feed(int i,unsigned ms,double hz,int loud) { auto &s=area->sound[i]; const unsigned part=s.rate/100; for(unsigned t=0;t<ms;t+=10) { unsigned in=s.in; for(unsigned k=0;k<part;k++) for(unsigned c=0;c<s.channels;c++) { s.data[in%shared::Sound::Size]=(short)((c?-1:1)*loud*sin(2*M_PI*hz*((t/10)*part+k)/s.rate)); in++; } __atomic_store_n(&s.in,in,__ATOMIC_RELEASE); Sleep(10); } }
 static std::vector<short> since(size_t from) { std::lock_guard<std::mutex> l(hm); return std::vector<short>(heard.begin()+from,heard.end()); } static size_t mark() { std::lock_guard<std::mutex> l(hm); return heard.size(); }
 static double power(const std::vector<short> &v,double hz,int c) { double a=0,b=0; size_t n=v.size()/2; for(size_t i=0;i<n;i++) { a+=v[2*i+c]*cos(2*M_PI*hz*i/48000); b+=v[2*i+c]*sin(2*M_PI*hz*i/48000); } return n?2*sqrt(a*a+b*b)/n:0; }
-static void lentTest();
-int main(int n,char**) {
+static void lentTest(); static void mediaTest();
+int main(int n,char **v_) {
     area=new shared::Area(); std::thread(player).detach(); std::thread(recorder).detach(); begin(); while(!area->soundReady) Sleep(10);
+    if(n>1 && !strcmp(v_[1],"media")) mediaTest();
     if(n>1) lentTest();
     // Music at the phone's rate comes out at the car's, unbroken.
     open(0,1,44100,2); feed(0,900,400,10000); size_t a=mark(); feed(0,500,400,10000); auto v=since(a); int jump=0; for(size_t i=2;i<v.size();i++) jump=std::max(jump,abs(v[i]-v[i-2])); wprintf(L"music %.0f, jump %d, gaps %u cuts %u\n",power(v,400,0),jump,area->gaps,area->cuts); assert(ours && opens[4]==2-1 && power(v,400,0)>7000 && jump<1100);
@@ -96,7 +97,7 @@ static void lentTest() {
     // The radio is chosen again: we stop and the phone is told. Played once more it is there at once, without asking.
     const unsigned told=area->taken; area->source=0x10204; feed(0,300,400,10000); assert(area->taken==told+1 && said_()=="1:14 0:14 "); area->sound[0].on=0; Sleep(300); const int before2=asks; open(0,1,44100,2); feed(0,900,400,10000); a=mark(); feed(0,400,400,10000); v=since(a); assert(asks==before2 && power(v,400,0)>7000 && said_()=="1:14 0:14 1:14 "); end(); assert(said_()=="1:14 0:14 1:14 0:14 ");
     // The radio can be asked for CarPlay as its source: music goes this way at once, though the car's sound could be had. Another source before CarPlay is no news, after it it is.
-    { grant=true; refused=false; area->routed=1; { std::lock_guard<std::mutex> l(::m); lentTo.clear(); } const int before3=asks; const unsigned told3=area->taken; area->source=0x10211; open(0,1,44100,2); area->asked=GetTickCount()|1; feed(0,1500,400,10000); area->source=0x10201; feed(0,300,400,10000); assert(area->taken==told3 && said_()=="1:14 ");
+    { old=true; grant=true; refused=false; area->routed=1; { std::lock_guard<std::mutex> l(::m); lentTo.clear(); } const int before3=asks; const unsigned told3=area->taken; area->source=0x10211; open(0,1,44100,2); area->asked=GetTickCount()|1; feed(0,1500,400,10000); area->source=0x10201; feed(0,300,400,10000); assert(area->taken==told3 && said_()=="1:14 ");
       area->source=0x1015d; feed(0,300,400,10000); a=mark(); feed(0,400,400,10000); v=since(a); assert(area->taken==told3 && asks==before3 && power(v,400,0)>7000); area->source=0x10211; feed(0,300,400,10000); assert(area->taken==told3+1 && said_()=="1:14 0:14 "); end();
       // Our window was opened anew, comes to its place, and the radio gives it the sound: asked back, the music goes on. Without a change of place it was the driver, a second later. The radio itself is chosen at once
       area->source=0x1015d; area->opened=GetTickCount()|1; open(0,1,44100,2); feed(0,600,400,10000); const unsigned told4=area->taken,back4=area->regain; area->moved=(GetTickCount()-300)|1; area->source=0x10292; feed(0,300,400,10000); assert(area->regain==back4+1 && area->taken==told4); area->source=0x1015d; feed(0,1500,400,10000); assert(area->regain==back4+1 && area->taken==told4);
@@ -115,4 +116,21 @@ static void lentTest() {
       Sleep(300); clear_(); area->letting=GetTickCount()|1; call_(); feed(0,800,500,8000); assert(said_().find("1:11")==std::string::npos); area->letting=0; feed(0,500,500,8000); assert(said_().find("1:11 ")!=std::string::npos); end();
       clear_(); area->letting=GetTickCount()|1; call_(); feed(0,2000,500,8000); assert(said_().find("1:11")==std::string::npos); feed(0,1200,500,8000); assert(said_().find("1:11 ")!=std::string::npos); end(); area->letting=0; }
     area->micRate=0; Sleep(150); fwprintf(stdout,L"OK\n"); fflush(stdout); _Exit(0);
+}
+// The third part, a run of its own (voice media): music on the output for media.
+static void mediaTest() {
+    radio=true; lent::looked=false; area->routed=1; auto said_=[&] { std::lock_guard<std::mutex> l(::m); return lentTo; };
+    // Since 1.0.7 music goes to the output for media once CarPlay is the source; the radio is asked for nothing else
+    auto clear_=[&] { std::lock_guard<std::mutex> l(::m); lentTo.clear(); }; auto pause_=[&] { area->sound[0].on=0; Sleep(1300); }; auto loud_=[&] { feed(0,500,400,10000); const size_t from=mark(); feed(0,400,400,10000); return power(since(from),400,0)>7000; };
+    old=false; clear_(); area->source=0x10211; int out0=named_[0],out1=named_[1]; const int before7=asks; const unsigned told7=area->taken; open(0,1,44100,2); feed(0,400,400,10000); assert(named_[0]==out0 && named_[1]==out1);
+    area->source=0x1015d; assert(loud_() && opened_==0 && said_().empty() && asks==before7 && area->taken==told7);
+    // The output stands still while our window is opened anew, longer than a second: it is asked back, and the music goes on there
+    { { std::lock_guard<std::mutex> l(hm); held.clear(); } const unsigned back7=area->regain; area->opened=GetTickCount()|1; area->moved=GetTickCount()|1; stall=0; area->source=0x10292; feed(0,600,400,10000); assert(area->regain==back7+1 && area->taken==told7); stall=-1; { std::lock_guard<std::mutex> l(hm); line.insert(line.end(),held.begin(),held.end()); held.clear(); } area->source=0x1015d; assert(loud_() && opened_==0 && !mediaBad); area->opened=area->moved=0; }
+    // The driver chooses the radio, and the output stops at once: the phone is told, and the output is not thought bad
+    stall=0; area->source=0x10211; feed(0,300,400,10000); assert(area->taken==told7+1 && !mediaBad && said_().empty()); stall=-1; pause_();
+    // CarPlay does not become the source: the old way
+    out0=named_[0]; open(0,1,44100,2); feed(0,2300,400,10000); assert(loud_() && opened_==1 && named_[0]==out0 && said_()=="1:14 " && !mediaBad); pause_(); clear_();
+    // It is the source, but the output takes nothing: the old way, also for the next one
+    area->source=0x1015d; stall=0; open(0,1,44100,2); feed(0,1800,400,10000); assert(loud_() && opened_==1 && mediaBad && said_()=="1:14 "); pause_(); assert(said_()=="1:14 0:14 "); stall=-1; out0=named_[0]; open(0,1,44100,2); assert(loud_() && named_[0]==out0); pause_(); mediaBad=false;
+    fwprintf(stdout,L"OK\n"); fflush(stdout); _Exit(0);
 }

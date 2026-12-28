@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "1.0.6 beta"
+    property string version: "1.0.7 beta"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -105,6 +105,7 @@ Item {
         row("Driver display map", mapDrawn && !mapDecoder && !mapDisplay, mapDecoder || mapDisplay, "drawn   •   "+mapDrawn, mapDisplay ? "display error "+mapDisplay : "decoder error "+(mapDecoder&65535))
     ]
     property int autoStart: 0
+    property int oldMusic: 0                             // music goes the way it did before 1.0.7
     property int autoFailed: 0                           // 1 it could not be changed, 2 it went off by itself
     property bool big: !!full || !nativeHost
     property int page: 0                                 // 0 the first screen, 1 settings, 2 test
@@ -266,13 +267,20 @@ Item {
             }
             Rectangle {
                 objectName: "button4"
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 104; x: 28; width: parent.width-56; height: 56; radius: 12
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 104; x: 28; width: (parent.width-68)/2; height: 56; radius: 12
                 color: copying.enabled ? "#c9b8ff" : "#2b4352"
                 Text {
-                    anchors.centerIn: parent; font.pixelSize: 21; color: copying.enabled ? "#07131d" : "#9db6c4"
-                    text: libraries===1 ? "Copying…" : "Get screen programs (USB stick)"
+                    anchors.centerIn: parent; font.pixelSize: 19; color: copying.enabled ? "#07131d" : "#9db6c4"
+                    text: libraries===1 ? "Copying…" : "Get screen programs (USB)"
                 }
                 MouseArea { id: copying; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1; onClicked: root.probe(6) }
+            }
+            Rectangle {
+                objectName: "button5"
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 104; x: 40+width; width: (parent.width-68)/2; height: 56; radius: 12
+                color: oldMusic ? "#ffe494" : "#8fc7ff"
+                Text { anchors.centerIn: parent; font.pixelSize: 19; color: "#07131d"; text: oldMusic ? "Music output: old way" : "Music output: media" }
+                MouseArea { anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(oldMusic ? 9 : 10) }
             }
             Row {
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 24; x: 28; spacing: 12

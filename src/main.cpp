@@ -233,6 +233,15 @@ public:
       if(what==7 && done && running!=1 && blue!=1) onProbe(1);      // from now on, not only from the next start
       return;
     }
+    if(what==9 || what==10) {
+      // The way music is played (voice.h), kept for the next start
+      const wchar_t *file=boot::in(g_base,L"music-old");
+      if(what==10) boot::put(file,4); else DeleteFileW(file);
+      voice::old=boot::there(file);
+      ihu_log(L"[host] music goes %s",voice::old ? L"the old way" : L"to the output for media");
+      set("oldMusic",voice::old);
+      return;
+    }
     if(what==2) { set("exported",(int)stick::run(g_base)); return; }
     if(what==3) { if(shared::area) shared::area->stop=1; return; }
     if(what==5) {
@@ -277,6 +286,7 @@ public:
   }
   void begin() {
     set("nativeHost",1);
+    voice::old=boot::there(boot::in(g_base,L"music-old")); set("oldMusic",voice::old);
     if(shared::open()) { startDecoder(); voice::begin(); }
     readStatus();
     if(shared::area) fullSeen=shared::area->wantFull;

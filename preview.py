@@ -79,10 +79,12 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             press('button2'); assert not first and calls == ([] if state.get('running') == 1 else [4]), (name, first, calls)
             calls.clear(); press('button3'); assert calls == ([] if state.get('running') == 1 else [5]), (name, calls)
             calls.clear(); press('button4'); assert calls == ([] if state.get('running') == 1 else [6]), (name, calls)
+            for old in (1, 0):
+                root.setProperty('oldMusic', old); QTest.qWait(20); calls.clear(); press('button5'); assert calls == [9 if old else 10], (name, calls)
             for step in range(1, 5):
                 root.setProperty('libraryCount', 61); root.setProperty('libraryDone', 12); root.setProperty('libraryKept', 60); root.setProperty('libraries', step); QTest.qWait(20)
                 if name == 'good': view.grabWindow().save(str(base/f'out/libraries-{step}.png'))
-                if step == 1: calls.clear(); [press(f'button{i}') for i in range(5)]; assert not calls, (name, calls)
+                if step == 1: calls.clear(); [press(f'button{i}') for i in range(6)]; assert not calls, (name, calls)
             root.setProperty('libraries', 0)
             for blue, step in [(1, 1), (1, 2), (1, 4)]+[(1, i) for i in (7, 8, 9)]+[(2, i) for i in range(1, 10)]+[(3, 2)] if name == 'start' else []:
                 root.setProperty('blue', blue); root.setProperty('blueStep', step); root.setProperty('far', 0 if blue == 2 and step < 9 else (0, 2, 7)[step % 3]); QTest.qWait(20)
@@ -94,7 +96,7 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 view.grabWindow().save(str(base/f'out/air-{name}.png'))
             root.setProperty('blue', 0)
             root.setProperty('wiped', 2); QTest.qWait(20)
-            for b in ('button0', 'button1', 'button2', 'button3', 'button4'):
+            for b in ('button0', 'button1', 'button2', 'button3', 'button4', 'button5'):
                 for t in find(root, b).childItems():
                     assert not t.property('text') or t.width() < find(root, b).width()-8, (name, t.property('text'), t.width())
             root.setProperty('wiped', 0)
