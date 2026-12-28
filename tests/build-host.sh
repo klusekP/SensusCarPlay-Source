@@ -17,6 +17,7 @@ clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/bluetooth.cpp -o "$T/bluetooth" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/fourth.cpp -o "$T/fourth" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/choice.cpp -o "$T/choice" & ids+=($!)
+clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/home.cpp -o "$T/home" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -Itests/fake tests/names.cpp -o "$T/names" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/boot.cpp -o "$T/boot" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -fsanitize=address,undefined tests/dns.cpp -o "$T/dns" & ids+=($!)

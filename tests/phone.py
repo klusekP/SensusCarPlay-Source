@@ -139,6 +139,7 @@ try:
     a = d[111]['viewAreas'][0]['safeArea']; assert (a['originXPixels'], a['originYPixels'], a['widthPixels'], a['heightPixels']) == (88, 42, 464, 370), a
     assert (d[110]['widthPixels'], d[110]['heightPixels'], d[111]['widthPixels'], d[111]['heightPixels']) == (748, 856, 640, 480) and d[111]['initialURL'].startswith('maps:')
     assert info['features'] == 0x6144540380 and info['modes']['appStates'][1]['speechMode'] == -1.0 and len(info['audioFormats']) == 8 and all(x['type'] < 102 and x['audioOutputFormats'] < 0x1000 for x in info['audioFormats']) and len(info['hidDevices'][0]['hidDescriptor']) == 109
+    icon = info['oemIcons'][0]; assert info['oemIconVisible'] is True and info['oemIconLabel'] == 'SensusCarPlay' and icon['imageData'][:4] == b'\x89PNG' and struct.unpack('>II', icon['imageData'][16:24]) == (120, 120) == (icon['widthPixels'], icon['heightPixels'])
     l.ask('SETUP', 'rtsp://x/1', b'nope', 400); l.ask('SETUP', '/1', b'bplist00'+b'\xff'*60, 400)
     t = socket.socket(KIND, socket.SOCK_DGRAM); t.bind((HOME, 0)); t.settimeout(5)
     s = l.ask('SETUP', '/1', {'timingPort': t.getsockname()[1], 'features': ['viewAreas', 'altScreen'], 'name': 'Private Name', 'keepAliveLowPower': True}, pieces=11)
@@ -183,6 +184,7 @@ try:
     for n in range(2):
         b = u.recv(3000); assert b[0] == 128 and b[1] == 100 and struct.unpack('>HI', b[2:8]) == (n, n*441) and struct.unpack('<Q', b[-8:])[0] == n, b[:12]
         assert struct.unpack('>441h', key.decrypt(bytes(4)+b[-8:], b[12:-8], b[4:12])) == tuple(range(n*441, n*441+441)) and len(b) < 1300
+    l.ask('POST', '/command', {'type': 'requestUI'}); l.ask('POST', '/command', {'type': 'requestUI', 'params': {'url': 'x'*3000}})
     l.ask('POST', '/command', {'type': 'disableBluetooth', 'params': {'deviceID': 'AA:BB:CC:DD:EE:FF'}})
     owner = []
     while len(owner) < 7: owner.append(plistlib.loads(e.message()[2]))

@@ -123,6 +123,8 @@ the text `6,sequence,count,31,app,line,1`, where 31 is this list. Then the phone
 that we know; otherwise everything is as described above. 1.0.9 refused the table for its size and expected numbers instead of a text, so it changed nothing (logi43). The line is taken over only after a choice was heard once
 (`data/choice.bin`), so that it is never left without anybody to answer.
 
+**The car's icon** (since 1.0.12, [home.h](../src/home.h); not tried in the car yet). iOS shows an icon of the car among its apps and sends `requestUI` when it is touched. The app then tells the HMI of the car's Home button, with `NotifyRmtCtlEvent` of `IPILib.dll`: its number, and 0 when it is let go. The number is read from the HMI's table `keyTable` in `\windows\initDB.dat`, where Home is called `cancel`. If the table is not as known, nothing is pressed.
+
 **Calls** (since 0.21.0 as the radio's own CarPlay has them; they work in the car, a V90CC with IHU 3.2). The iPhone is offered 8, 16 and 24 kHz only: with 32 kHz, which it chose before,
 the "Voice Output" refused the format, took 48 kHz instead and then stopped after a second. The radio is asked for its sound (kind `0x11`), the microphone's driver is told of the
 call with `waveInMessage` (`0x6b` 2, `0x75` 1 for a wide band, `0x64` to begin with the removal of the echo), and both run at the phone's rate; afterwards `0x65`, `0x75` 0, `0x6b` 0.

@@ -10,6 +10,7 @@
 #include "shared.h"
 #include "copy.h"
 #include "flow.h"
+#include "icon.h"
 namespace session {
 using sock::S; using sock::None; using sock::Address;
 using plist::Big; using plist::Ref; using plist::Node;
@@ -279,10 +280,15 @@ static unsigned info() {
     display(a,false); display(a,true);
     a=w.set(r,"hidDevices",w.array());
     device(a,"2a2a2a2a","Touchscreen",Touch,sizeof Touch); device(a,"2a2a2a2c","Media",Media,sizeof Media);
+    // The car's icon among the apps on the phone's screen. A touch on it comes as "requestUI" (home.h)
+    w.set(r,"oemIconVisible",w.truth(true)); w.set(r,"oemIconLabel",Name);
+    a=w.add(w.set(r,"oemIcons",w.array()),w.dict());
+    w.set(a,"imageData",w.data(CarIcon,sizeof CarIcon)); w.set(a,"widthPixels",120u); w.set(a,"heightPixels",120u); w.set(a,"prerendered",w.truth(true));
     return w.finish(r,message,sizeof message);
 }
 // ---- the lines
 static volatile unsigned letGo;                           // the phone has said disableBluetooth
+static volatile unsigned carWanted;                       // the car's icon on the phone's screen was touched
 struct Request { const char *method,*path; unsigned methodSize,pathSize,cseq,cseqSize,type; const char *cseqText; const u8 *body; unsigned size; };
 static bool begins(const char *s,unsigned n,const char *with) { const unsigned k=plist::length(with); return n>=k && !memcmp(s,with,k); }
 static bool ends(const char *s,unsigned n,const char *with) { const unsigned k=plist::length(with); return n>=k && !memcmp(s+n-k,with,k); }
@@ -679,6 +685,12 @@ bool Line::handle(const Request &r) {
         if(plist::length(t)==12 && !memcmp(t,"modesChanged",12)) {                  // whose is what now: 1 the phone's, 2 ours
             const Ref all=p.get(p.get(p.root(),"params"),"resources");
             for(unsigned i=0;i<p.items(all) && i<4;i++) { const Ref o=p.item(all,i); ihu_log(L"[control]   of the %s: %u, for good %u",p.small(p.get(o,"resourceID"))==2 ? L"sound" : L"screen",p.small(p.get(o,"entity")),p.small(p.get(o,"permanentEntity"))); }
+        }
+        if(plist::length(t)==9 && !memcmp(t,"requestUI",9)) {                      // home.h
+            char url[16]={}; p.text(p.get(p.get(p.root(),"params"),"url"),url,sizeof url);
+            const bool video=begins(url,plist::length(url),"videoplayback");
+            ihu_log(L"[control]   for %s",video ? L"a video" : url[0] ? L"an address of the car's" : L"the car's screens");
+            if(!video) carWanted=1;
         }
         if(plist::length(t)==16 && !memcmp(t,"disableBluetooth",16)) {               // release.h
             letGo=1;

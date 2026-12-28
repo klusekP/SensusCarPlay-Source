@@ -110,7 +110,7 @@ static int work(bool byRadio) {
       DeleteFileW(file); }
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[receiver] SensusCarPlay 1.0.11-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
+    ihu_log(L"[receiver] SensusCarPlay 1.0.12-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
     if(byRadio) ihu_log(L"[service] %u words, %s; its window was seen to open before: %u",(unsigned)service::argc,service::state==1 ? L"reported to the radio" : service::state ? L"NOT reported" : L"the radio's Qt does not come back",(unsigned)boot::proof);
     const bool old=boot::update();
     unsigned looked=begun,nowAt=0;
@@ -167,6 +167,7 @@ static int work(bool byRadio) {
             // The phone has come, and not only after a short break: with "Start with the car" the app is opened, if it is not.
             if(status.now) { if((!nowAt || t-nowAt>10000) && boot::wanted(base)) reopen::arrived=1; nowAt=t|1; }
             if(session::letGo) { session::letGo=0; release::asked=1; }
+            if(session::carWanted) { session::carWanted=0; home::asked=1; }
             shared::area->source=quiet::source;
             if(session::screen[1].line!=sock::None) dim::lastAt.put(session::heard);
             status.step=status.now ? StepLive : status.joined ? StepJoined : status.phone ? StepPhone : StepWait;

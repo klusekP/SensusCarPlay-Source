@@ -1,6 +1,7 @@
 #pragma once
 #include "tiles.h"
 #include "release.h"
+#include "home.h"
 // The radio's own CarPlay tells the radio's HMI when it runs and when the phone has gone: only then is "Apple CarPlay"
 // to be found among the sources. We tell the same while a phone is with us, through the radio's own library, and take
 // it back at the end. The way was found by looking at how that program behaves; the code is our own.
@@ -80,6 +81,7 @@ static DWORD run(void*) {
             introduce();
             tiles::step(true,source!=0,music!=0);
             release::step(true);
+            home::step(shared::area->seen!=0);
         } else if(on) {
             // A short break in the connection is not news.
             if(!gone) gone=GetTickCount()|1;

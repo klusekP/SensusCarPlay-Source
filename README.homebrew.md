@@ -4,6 +4,12 @@ An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre 
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## 1.0.12-beta • The car icon in CarPlay works
+
+- The icon that iOS adds to the CarPlay screen now has the look and the name of SensusCarPlay, instead of an empty placeholder.
+- Tapping it does what the car's Home button does: the home screen of the car opens with its tiles closed. The music and the map on the driver display go on.
+- **Not tested in the car yet.** If the app does not recognise the Home button in your car's software, tapping the icon does nothing.
+
 ## 1.0.11-beta • No more "Loading" on the tile, new look
 
 - New look of the connection screen, the small view and the settings, by KristupasTrr. The whole small view can now be tapped to open the full screen.

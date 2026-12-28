@@ -7,7 +7,8 @@
 #include <functional>
 DWORD GetTickCount() { static const auto z=std::chrono::steady_clock::now(); return 1000+(DWORD)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-z).count(); }
 int wsprintfW(wchar_t *to,const wchar_t *f,...) { va_list v; va_start(v,f); const int n=vswprintf(to,40,f,v); va_end(v); return n; }
-void Sleep(DWORD ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+// In short steps: a computer may sleep a third longer than it is told to, and two seconds of sound became 2.7
+void Sleep(DWORD ms) { const auto end=std::chrono::steady_clock::now()+std::chrono::milliseconds(ms); while(std::chrono::steady_clock::now()<end) std::this_thread::sleep_for(std::chrono::microseconds(ms>50 ? 2000 : 500)); }
 static std::mutex m; static std::wstring said;
 void ihu_log(const wchar_t *f,...) { wchar_t b[300]; std::wstring s(f); for(size_t i;(i=s.find(L"%s"))!=s.npos;) s.replace(i,2,L"%ls"); va_list v; va_start(v,f); vswprintf(b,300,s.c_str(),v); va_end(v); std::lock_guard<std::mutex> l(m); said+=b; said+=L'\n'; wprintf(L"%ls\n",b); }
 DWORD GetLastError() { return 0; } BOOL CloseHandle(HANDLE) { return 1; }

@@ -1,6 +1,6 @@
 """Generate the launcher icons and the static device illustration for Qt Quick 2.0."""
 from pathlib import Path
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QBuffer, QIODevice, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen
 
 
@@ -63,6 +63,16 @@ def canvas(w, h):
     return image, p
 
 
+def car():
+    # For the iPhone's screen, which rounds the corners itself.
+    image, p = canvas(720, 720)
+    p.scale(7.2, 7.2)
+    wallpaper(p, 0, 0, 100, 100, 0)
+    arrow(p, 49, 50, 1)
+    p.end()
+    return image.scaled(120, 120, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+
+
 def draw(size):
     # The head unit expects 120 visible pixels in a 176 pixel tile.
     image, p = canvas(1056, 1056)
@@ -93,3 +103,11 @@ if __name__ == '__main__':
     for name, image in [('logo', draw(106)), ('devices', devices())]:
         if not image.save(str(folder/(name+'.png'))):
             raise RuntimeError(name)
+    buffer = QBuffer()
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    if not car().save(buffer, 'PNG'):
+        raise RuntimeError('car')
+    data = buffer.data().data()
+    lines = [','.join(map(str, data[i:i+32]))+',' for i in range(0, len(data), 32)]
+    (folder.parent/'src/icon.h').write_text('#pragma once\n// The app\'s icon for the iPhone\'s screen, 120 x 120, a PNG. Made by icon.py.\n'
+                                            'static const unsigned char CarIcon[]={\n'+'\n'.join(lines)+'\n};\n')
