@@ -9,6 +9,8 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtQuick import QQuickView, QQuickItem
 from PySide6.QtTest import QTest
 base = Path(__file__).resolve().parent
+if testing:
+    (base/'out').mkdir(exist_ok=True)
 app = QGuiApplication([])
 view = QQuickView()
 view.setColor('#03090f')
@@ -40,6 +42,12 @@ def find(item, name):
         hit = find(child, name)
         if hit:
             return hit
+def check_layout():
+    words, button = find(root, 'words'), find(root, 'connect')
+    assert words.y()+words.height() <= button.y()-20, words.property('text')
+    guide = find(root, 'testGuide')
+    assert guide.property('paintedHeight') <= guide.height(), guide.property('text')
+
 def press(name):
     b = find(root, name)
     p = b.mapToItem(root, QPointF(b.width()/2, b.height()/2)).toPoint()
@@ -54,6 +62,7 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
         QTest.qWait(60)
         assert view.grabWindow().save(str(base/f'out/{name}-{"full" if full else "tile"}.png'))
         if full:
+            check_layout()
             calls.clear()
             if name == 'play':
                 a, b = QPoint(10+100, 56+200), QPoint(10+300, 56+500)
@@ -83,11 +92,13 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 root.setProperty('oldMusic', old); QTest.qWait(20); calls.clear(); press('button5'); assert calls == [9 if old else 10], (name, calls)
             for step in range(1, 5):
                 root.setProperty('libraryCount', 61); root.setProperty('libraryDone', 12); root.setProperty('libraryKept', 60); root.setProperty('libraries', step); QTest.qWait(20)
+                check_layout()
                 if name == 'good': view.grabWindow().save(str(base/f'out/libraries-{step}.png'))
                 if step == 1: calls.clear(); [press(f'button{i}') for i in range(6)]; assert not calls, (name, calls)
             root.setProperty('libraries', 0)
             for blue, step in [(1, 1), (1, 2), (1, 4)]+[(1, i) for i in (7, 8, 9)]+[(2, i) for i in range(1, 10)]+[(3, 2)] if name == 'start' else []:
                 root.setProperty('blue', blue); root.setProperty('blueStep', step); root.setProperty('far', 0 if blue == 2 and step < 9 else (0, 2, 7)[step % 3]); QTest.qWait(20)
+                check_layout()
                 calls.clear(); press('button0'); press('button1'); press('button3'); assert calls == ([5] if blue == 1 else [1, 2, 5]), (blue, step, calls)
                 if step in (2, 7, 8, 9): view.grabWindow().save(str(base/f'out/bluetooth-{blue}-{step}.png'))
             if name in ('call', 'good'):    # without a cable: the receiver works at the same time
