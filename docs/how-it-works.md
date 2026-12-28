@@ -85,7 +85,7 @@ the phone has gone. In the car this works, within 0.2 to 0.6 seconds. If the rad
 The radio's own CarPlay plays music on the output "Compress Audio Output" and only short sounds on "RG Output", the one for directions, and for music it asks for nothing but the
 source. Until 1.0.6 our music went to "RG Output" even while CarPlay was the source. Since 1.0.7 the app waits up to 2 seconds for the source and then plays on
 "Compress Audio Output" at the phone's rate, without asking for the sound of short ones. If CarPlay does not become the source, or that output does not open or takes nothing, music goes the
-old way. "Music output" in the tab Test chooses the old way by hand (the file `data\music-old`). Not tried in the car yet: the radio could keep that output silent, which the app would not notice.
+old way. "Music output" in the tab Test chooses the old way by hand (the file `data\music-old`). In the car music sounds clearly better this way (1.0.7).
 
 While CarPlay is the source, the radio hands the buttons for next, previous and play only to its own CarPlay; to the app comes no key at all (seen in the
 car with 0.16.0). Since 0.17.0 they are read along where the radio's programs call each other (`src/wheel.h`). The radio's own CarPlay also tells
