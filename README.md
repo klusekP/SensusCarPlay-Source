@@ -1,5 +1,7 @@
 # SensusCarPlay
 
+[![Tests](https://github.com/klusekP/SensusCarPlay-Source/actions/workflows/tests.yml/badge.svg)](https://github.com/klusekP/SensusCarPlay-Source/actions/workflows/tests.yml)
+
 An own CarPlay receiver for the Volvo Sensus head unit (IHU 3.2, Windows CE 7): CarPlay on the whole centre screen, and the phone's map
 with its route information on the driver display, at the same time.
 

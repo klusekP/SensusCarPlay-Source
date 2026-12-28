@@ -1,0 +1,55 @@
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # The logic against a pretended radio and a pretended phone. The tests use what only a Mac has (sin6_len, for one).
+  tests:
+    name: Tests
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+      - run: python -m pip install -r tests/requirements.txt
+      - run: command -v ffmpeg || brew install ffmpeg
+      - run: PYTHON=python bash tests/run.sh out/test
+      - name: What the failed ones said
+        if: failure()
+        run: for f in out/test/*.out; do echo "== $f"; tail -n 25 "$f"; done
+  # The package for the radio, as Homebrew gets it
+  build:
+    name: Build
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Nothing that comes out of a car
+        run: |
+          if git ls-files | grep -iE '(^|/)logi?[0-9]+/|\.(h264|heic|mov|vbf|dll|exe|bin|p7b|pem)$|(^|/)(odbiornik.*\.txt|view\.log|bluetooth\.txt|names\.txt)$'; then echo "These files must not be in here."; exit 1; fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+      - run: python -m pip install -r tests/requirements.txt
+      - run: python build.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: out/package
+          retention-days: 14
