@@ -99,6 +99,7 @@ static void step() {
         if(c.function==Chosen) shared::press(1);          // play, and never a pause
     }
 }
+static void (*also)(bool here);                           // choice.h: another memory that is read along
 static DWORD run(void*) {
     HANDLE c=LoadLibraryW(L"coredll.dll");
     *(void**)&create=(void*)GetProcAddressW(c,L"CreateFileMappingW"); *(void**)&map=(void*)GetProcAddressW(c,L"MapViewOfFile");
@@ -107,6 +108,7 @@ static DWORD run(void*) {
     if(set) set((HANDLE)(size_t)0x41,Before);             // 0x41: this thread. It does next to nothing each time
     while(!over) {
         find();
+        if(also) also(quiet::wanted!=0);
         // Without a phone there is nobody to tell; what is asked then is passed over.
         if(quiet::wanted) { step(); Sleep(1); }
         else { if(queue) last=read(); if(last.function!=Key) last.kind=last.press=0; held=Nothing; Sleep(100); }

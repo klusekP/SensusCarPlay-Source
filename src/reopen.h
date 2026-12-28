@@ -41,7 +41,7 @@ static void open() {
     text(id,L"0x000000e9");
     if(opens) opens();
     const int e=activate(id,0);
-    ihu_log(L"[reopen] our window is gone and the radio is asked to open it, time %u: %d (0 is good), %u ms",tries,e,GetTickCount()-t);
+    ihu_log(L"[reopen] the radio is asked to open our app, time %u: %d (0 is good), %u ms",tries,e,GetTickCount()-t);
 }
 static void close() {
     alignas(8) static unsigned id[16];
