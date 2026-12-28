@@ -16,6 +16,20 @@ static unsigned (*fourthTile)(bool seen);                 // fourth.h
 static const unsigned *mediaTile;                         // the app of that tile (fourth.h)
 enum : unsigned { Mend=1500, Retell=1000 };               // ms: after all the tiles; until it hears again what plays
 static unsigned mendAt,retellAt;
+// The tile of an app like ours says "Loading" until the HMI hears that the app was opened: its number, 1 for good, and how it is shown. It says
+// that to itself when it has opened one. Ours may run already, off the screen; then nobody says it (logi40), and we do. Two times, as it is not
+// known when the tile listens; the HMI then only notes the app's name again.
+static const unsigned *ourNumber;                         // fourth.h
+static unsigned nameAt,named;
+static void introduce() {
+    const unsigned t=GetTickCount(),window=shared::area->window;
+    if(!nameAt || (int)(t-nameAt)<0) return;
+    nameAt=++named<2 ? (t+Mend)|1 : 0;
+    if(!reopen::sleeps || !ourNumber || !*ourNumber || !window || (int)(t-window)>=1000) return;
+    wchar_t s[24];
+    wsprintfW(s,L"%u,1,1",*ourNumber);
+    tiles::post(L"NotifyLaunchQtApp",*ourNumber,tiles::Text,s,L"FavouriteKey");
+}
 static void mend() {
     const unsigned t=GetTickCount();
     if(mendAt && (int)(t-mendAt)>=0) {
@@ -52,15 +66,16 @@ static DWORD run(void*) {
         Sleep(100);
         if(wanted) {
             gone=0;
-            if(!on) mendAt=retellAt=0;
+            if(!on) mendAt=retellAt=nameAt=0;
             if(!ready && !(ready=library())) return 1;
             if(!on) tell(1);
             if(reopen::step(shared::area->window,shared::area->seen!=0)) tiles::media=tiles::Unknown;      // the HMI was busy with its tiles
             shared::area->wantFull=reopen::full;
             const unsigned tile=fourthTile ? fourthTile(shared::area->seen!=0) : 0;
-            if(tile==2) { tiles::post(L"NotifyUpdateHomeScreenWidgetAll",0,tiles::Nothing,0,L"FavouriteKey"); shared::area->reloaded=GetTickCount()|1; mendAt=(GetTickCount()+Mend)|1; }
+            if(tile==2) { tiles::post(L"NotifyUpdateHomeScreenWidgetAll",0,tiles::Nothing,0,L"FavouriteKey"); shared::area->reloaded=GetTickCount()|1; mendAt=nameAt=(GetTickCount()+Mend)|1; named=0; }
             else if(tile) tiles::post(L"NotifyUpdateHomeScreenWidgetOne",3,tiles::Number,0,L"FavouriteKey");
             mend();
+            introduce();
             tiles::step(true,source!=0,music!=0);
             release::step(true);
         } else if(on) {

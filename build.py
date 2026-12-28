@@ -54,6 +54,8 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
     (pkg/'qml').mkdir()
     for name in ['main.qml']:
         shutil.copy(root/'qml'/name,pkg/'qml')
+    if not icon.draw(106).save(str(pkg/'qml/logo.png')):            # 72 without the clear edge
+        raise RuntimeError('logo')
     for name,size in [('icon',84),('app_pane',84),('mini',80),('tile',176)]:
         if not icon.draw(size).save(str(pkg/(name+'.png'))):
             raise RuntimeError(name)

@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "1.0.7 beta"
+    property string version: "1.0.8 beta"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -112,6 +112,19 @@ Item {
     property bool settings: big && page>0
     onNowChanged: if(now) page=0                         // when the phone has gone, the first screen is there again
     property string words: libraries && running!==1 && blue!==1 ? libraryGuide : blue ? blueGuide : guide
+    // The top of the open tile, where the unit takes the touches: a line like those of the radio's own tiles, with nothing to press
+    Rectangle {
+        objectName: "header"
+        visible: !!activePane && banner>0
+        x: placeX; y: placeY-banner; width: placeWidth; height: banner
+        color: "#07131d"; clip: true
+        Rectangle {
+            width: parent.width; height: Math.min(96,parent.height); color: "#1a242c"
+            Rectangle { id: corner; width: 168; height: parent.height; color: "#24313b" }
+            Image { objectName: "logo"; anchors.centerIn: corner; source: "logo.png" }
+            Text { objectName: "headerText"; x: 190; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 36; color: "white"; text: "SensusCarPlay" }
+        }
+    }
     Rectangle {
         id: pane
         visible: activePane || !nativeHost

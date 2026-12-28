@@ -19,9 +19,7 @@ static unsigned began,asked,tries,again;                  // again: when the til
 static bool looked;
 enum : unsigned { Reload=4000, Seen=3500 };              // ms: for the HMI to bring our window with its tiles; that long it has to be seen after a choice
 static unsigned tiled;                                    // when the HMI was told to read its tiles anew, for this choice
-static unsigned seenAt;                                   // when our window was last on the screen, 0 never
-enum : unsigned { Left=1500 };                            // ms before the choice: it was off the screen already
-static bool asleep;                                       // so it was when CarPlay was chosen
+static bool sleeps;                                       // our app ran, off the screen, when the tiles were read anew (present.h)
 static bool gone,direct,straight;                         // gone: without a window since the choice. direct: the next one is no choice on the driver display, the app is just opened
 static unsigned full;                                     // how often the window was asked to come on the whole screen
 static volatile unsigned missing;                         // it was asked for and did not come (boot.h)
@@ -81,8 +79,7 @@ static bool step(unsigned window,bool seen) {
     enter(window,seen);
     arrive(window);
     const unsigned t=GetTickCount(),c=chosen;
-    if(seen && window && (int)(t-window)<(int)Silent) seenAt=t|1;
-    if(c && c!=began) { asleep=!seenAt || (int)(c-seenAt)>(int)Left; began=c; asked=tries=tiled=0; gone=false; straight=direct; direct=false; again=(c+3000)|1; }
+    if(c && c!=began) { began=c; asked=tries=tiled=0; gone=false; straight=direct; direct=false; again=(c+3000)|1; }
     if(began && (int)(t-began)>=(int)Settled) {
         const bool there=window && (int)(t-window)<(int)Silent;
         if(!there) gone=true;
@@ -92,9 +89,8 @@ static bool step(unsigned window,bool seen) {
         } else if(there && seen) {
             if(tiled) { ihu_log(L"[reopen] our window is seen again after %u ms",t-tiled); shared::area->opened=t|1; again=(t+2000)|1; began=0; chosen=0; }
             else if((int)(t-began)>(int)Seen) { began=0; chosen=0; }                  // it was never closed
-        // The driver had left it before, and it only sleeps: then the radio has not touched our tile. Reading it anew would leave it at "Loading", as the app runs already (logi40)
-        } else if(there && asleep && !tiled && !asked && !straight) { ihu_log(L"[reopen] our window was off the screen before the choice: its tile is left as it is"); began=0; chosen=0; }
-        else if(!tiled && !straight && reload) { tiled=t|1; if(there) ++full; reload(); shared::area->opened=t|1; }
+        // Also when the driver had left it before: the radio puts its own empty CarPlay in place of our tile then, too (logi41)
+        } else if(!tiled && !straight && reload) { tiled=t|1; sleeps=there; if(there) ++full; reload(); shared::area->opened=t|1; }
         else if(tiled && !asked && (int)(t-tiled)<(int)Reload) {}
         // Hidden, but not ended (logi36): it is left alone. Ended and opened anew it stayed hidden as well, and the sound was
         // gone (logi38): the window plays it, seen or not.

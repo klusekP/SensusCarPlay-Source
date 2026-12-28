@@ -107,6 +107,17 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             # The phone comes while the settings are open: afterwards the first screen is there
             press('gear'); root.setProperty('now', 1); QTest.qWait(20); assert root.property('page') == 0 and find(root, 'gear').isVisible() == bool(state.get('mainError')); root.setProperty('now', state.get('now', 0))
 view.grabWindow().save(str(base/'out/live-tile.png'))
+# The open tile as the car gives it: the radio takes the touches in the upper 179
+for key, value in dict(placeX=8, placeY=499, placeWidth=748, placeHeight=397, banner=179).items():
+    root.setProperty(key, value)
+QTest.qWait(60)
+header, logo = find(root, 'header'), find(root, 'logo')
+assert header.isVisible() and (header.y(), header.height()) == (320, 179) and logo.width() == 106
+view.grabWindow().save(str(base/'out/header-tile.png'))
+root.setProperty('banner', 0); assert not header.isVisible()
+for key, value in dict(placeX=10, placeY=200, placeWidth=748, placeHeight=397).items():
+    root.setProperty(key, value)
+QTest.qWait(60)
 asked = []
 root.wantsFullScreen.connect(lambda: asked.append(1))
 # The tile: a touch opens the whole screen, with a picture and without. The phone hears nothing of it.
