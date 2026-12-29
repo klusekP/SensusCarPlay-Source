@@ -17,6 +17,7 @@ static wchar_t g_dir[260], g_base[260];                  /* "\HDD3\Qt\0x000000E7
 #include "paint.h"
 #include "input.h"
 #include "export.h"
+#include "live.h"
 #include "wipe.h"
 #include "boot.h"
 #define ihu_log(text,...) ihu_log(L"%u " text,GetTickCount(),##__VA_ARGS__)
@@ -454,6 +455,8 @@ extern "C" int ihu_main(void)
   ihu_log_to_file(path);
   ihu_log(L"[host] SensusCarPlay in %s, arguments: %s", g_dir, ihu_cmdline ? ihu_cmdline : L"");
   read_arguments();
+  static const wchar_t *const reports[] = { L"view.log" };
+  live::begin(g_base, reports, 1, 1000);                 /* before anything that can fail */
 
   qInstallMessageHandler(on_qt_message);
   new (ihu_alloc(1024)) QGuiApplication(g_argc, g_argv, 0x050100);
@@ -473,12 +476,17 @@ extern "C" int ihu_main(void)
   } else sysui = 0;
   wsprintfW(path, L"%sqml\\main.qml", g_dir);
   view->setSource(QUrl::fromLocalFile(text(path)));
+  if (!view->rootObject()) {                             /* without a window the radio waits for good, and opens no other app */
+    ihu_log(L"[host] main.qml does not load, the plain screen instead");
+    wsprintfW(path, L"%sqml\\problem.qml", g_dir);
+    view->setSource(QUrl::fromLocalFile(text(path)));
+  }
   if (view->rootObject()) link(view->rootObject(), "2wantsFullScreen()", shell, "1onFull()");
-  else return 1;
+  else { ihu_log(L"[host] no screen at all"); live::finish(); return 1; }
   link(view->rootObject(),"2probe(int)",shell,"1onProbe(int)");
   // Before the pictures are swapped, on the thread that draws.
   QObject::connect(reinterpret_cast<QObject*>(view),"2afterRendering()",shell,"1onDraw()",Qt::DirectConnection);
-  if (!hmi) return 2;
+  if (!hmi) { live::finish(); return 2; }
   shell->begin();
   ihu_log(L"[host] running");
   return QGuiApplication::exec();

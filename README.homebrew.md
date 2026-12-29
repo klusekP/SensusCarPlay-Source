@@ -4,6 +4,15 @@ An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre 
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## 1.0.15-beta • The app opens again
+
+**1.0.14 does not open in the car: please update.** Its screen used something that the car's Qt 5.1 does not have. The car then waited for the app and did not open others, such as Homebrew, either. If that happened: hold the button below the centre screen until the radio restarts, then open Homebrew first and update.
+
+- The app opens again, with two fingers on the map as described for 1.0.14.
+- If the screen of the app cannot be loaded, a plain one with a message is shown, so that the car does not go on waiting.
+- **With a USB stick plugged in, the reports are written to it from the start**, in the folder `SensusCarPlay`, as well as in the car. Reports of the same name from before are replaced. Without a stick nothing changes.
+- Each version is now checked against what Qt 5.1 has before it is released.
+
 ## 1.0.14-beta • Two fingers on the map, and a try at wireless
 
 CarPlay over the cable works as in 1.0.13.

@@ -124,6 +124,7 @@ that we know; otherwise everything is as described above. 1.0.9 refused the tabl
 (`data/choice.bin`), so that it is never left without anybody to answer.
 
 **Two fingers** (since 1.0.14, [session.h](../src/session.h)). The touch HID the phone is given (after info.rs of LIVI) describes two fingers; the QML passes up to two touch points, each with its place and whether it is down, through shared memory (`x | y<<10 | down<<20 | id<<23`). The session keeps both and sends one report of both whenever either changes, so the phone can zoom and turn the map as it does in a factory CarPlay. 1.0.13 only counted how many the screen notices (the car reported two).
+The radio has Qt 5.1, and one property it does not know keeps the whole screen from loading: 1.0.14 had `mouseEnabled`, from Qt 5.3. [tests/qml51.py](../tests/qml51.py) compares the QML with what 5.1.1 has, and [problem.qml](../qml/problem.qml) is shown if it does not load all the same.
 
 **The car's icon** (since 1.0.12, [home.h](../src/home.h); not tried in the car yet). iOS shows an icon of the car among its apps and sends `requestUI` when it is touched. The app then tells the HMI of the car's Home button, with `NotifyRmtCtlEvent` of `IPILib.dll`: its number, and 0 when it is let go. The number is read from the HMI's table `keyTable` in `\windows\initDB.dat`, where Home is called `cancel`. If the table is not as known, nothing is pressed.
 
@@ -193,6 +194,6 @@ does not get back.
 
 ## What the program writes
 
-Only into its own folder `data` on the radio: the report, its own key, the keys of paired phones, and notes for putting the driver display back. **Clear
+Into its own folder `data` on the radio, and the reports also to a USB stick if one is plugged in ([live.h](../src/live.h), since 1.0.15: from the first line on, read from the file in the radio every two seconds): the report, its own key, the keys of paired phones, and notes for putting the driver display back. **Clear
 data** deletes them. **Copy programs to USB** copies the programs that speak with the car's connectivity module to your USB stick, for looking at them at home; they may hold the name and password of your hotspot. If the driver display could not be used, the report may come with copies of the radio's libraries and of the
 navigation's memory, to find out why. **These belong to Volvo and may contain where you were: keep them to yourself.**
