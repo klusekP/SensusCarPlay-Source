@@ -4,6 +4,13 @@ An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre 
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## 1.0.14-beta • Two fingers on the map, and a try at wireless
+
+CarPlay over the cable works as in 1.0.13.
+
+- **Two fingers on the centre screen** are now passed on to the phone, so the map can be zoomed and turned the way it is in a factory CarPlay. One finger works as before.
+- **Wireless test** now also, once the phone is there over Bluetooth, asks the car's connectivity module to take its internet from the radio for the length of the test, in case that is what lets the phone reach the radio through the hotspot. It is put back to the car's own SIM when the test ends, and the next start puts it back too, should the test be cut short. The car may be without its own internet while the test runs.
+
 ## 1.0.13-beta • Readings for wireless CarPlay and for two fingers on the map
 
 CarPlay over the cable works as in 1.0.12. This version only collects what is needed for the next steps.

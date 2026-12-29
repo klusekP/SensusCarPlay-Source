@@ -9,7 +9,7 @@ struct Sound { enum : unsigned { Size=1u<<16 }; unsigned turn,on,kind,call,rate,
 struct Area {
     enum : unsigned { MicSize=1u<<14 };
     unsigned queue[6]; unsigned char ring[projection::Queue::Capacity];      // as queue.h reads it
-    unsigned stop,wantMain,fingers,finger[64];           // fingers: how many were put; x | y<<10 | down<<20
+    unsigned stop,wantMain,fingers,finger[64];           // fingers: how many were put; x | y<<10 | down<<20 | id<<23 (id: which of the two)
     unsigned keys,key[8];                                // the car's buttons for the phone, put like the fingers: 3 play or pause, 4 next, 5 previous
     check::Status status;
     Sound sound[2];                                      // the main one, and directions

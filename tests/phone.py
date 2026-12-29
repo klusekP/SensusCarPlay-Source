@@ -160,10 +160,15 @@ try:
     e.send(b'RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 0\r\n\r\nRTSP/1.0 200 OK\r\nCSeq: 2\r\n\r\n'); e.ask('POST', '/command', {'type': 'x'})
     s1, n1 = stream(m['dataPort'], z, big, '748x856')
     said = []
-    while len(said) < 10: said.append(plistlib.loads(e.message()[2]))
+    while len(said) < 12: said.append(plistlib.loads(e.message()[2]))
     at = lambda b: (b[1], b[2] | b[3] << 8, b[4] | b[5] << 8)
-    fingers = [at(x['hidReport']) for x in said if x['type'] == 'hidSendReport' and x['uuid'] == '2a2a2a2a' and len(x['hidReport']) == 12 and x['hidReport'][6:] == bytes([1, 0, 0, 0, 0, 0])]
-    assert fingers == [(1, 100, 200), (1, 310, 510), (0, 310, 510)] and {'type': 'forceKeyFrame', 'params': {'uuid': d[110]['uuid']}} in said, said
+    touches = [x['hidReport'] for x in said if x['type'] == 'hidSendReport' and x['uuid'] == '2a2a2a2a' and len(x['hidReport']) == 12]
+    # The first finger alone, exactly as before: reports where the second one is not down and at the origin.
+    fingers = [at(b) for b in touches if b[6:] == bytes([1, 0, 0, 0, 0, 0])]
+    assert fingers[:3] == [(1, 100, 200), (1, 310, 510), (0, 310, 510)] and {'type': 'forceKeyFrame', 'params': {'uuid': d[110]['uuid']}} in said, said
+    # Both fingers down at once: the second one carries its own place.
+    both = [b for b in touches if b[1] == 1 and b[7] == 1]
+    assert both and (both[0][8] | both[0][9] << 8, both[0][10] | both[0][11] << 8) == (600, 400), both
     keys = [x['hidReport'] for x in said if x['type'] == 'hidSendReport' and x['uuid'] == '2a2a2a2c']; assert keys == [b'\3', b'\0', b'\4', b'\0', b'\5', b'\0'], keys
     m = l.ask('SETUP', '/1', {'streams': [{'type': 111, 'streamConnectionID': 7}, {'type': 100, 'audioType': 'media', 'audioFormat': 0x800, 'streamConnectionID': 9}, {'type': 130}]})['streams']
     assert [x['type'] for x in m] == [111, 100] and m[1]['streamConnectionID'] == 9

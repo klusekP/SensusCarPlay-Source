@@ -370,10 +370,17 @@ static bool hid(const char *id,const u8 *report,unsigned size) {
     t.add("POST /command RTSP/1.0\r\nContent-Type: "); t.add(ListType); t.add("\r\nContent-Length: "); t.add(n); t.add("\r\nCSeq: "); t.add(++events.cseq); t.add("\r\n\r\n");
     return n && send(events.line,events.c,t,message,n);
 }
-// The finger, as the first device in info() describes it: two fingers of six bytes, one is used
+// The fingers, as the two devices in info() describe them: six bytes each, index then tip then x and y.
+// One event carries one finger (shared.h): x | y<<10 | down<<20 | id<<23. Both are held, so the phone
+// always hears the whole screen, which lets it zoom and turn the map with two of them.
+static struct { unsigned x,y; bool down; } contact[2];
+static bool twoLogged;
 static bool finger(unsigned v) {
-    const unsigned x=v&1023,y=v>>10&1023;
-    const u8 report[12]={0,(u8)(v>>20&1),(u8)x,(u8)(x>>8),(u8)y,(u8)(y>>8),1};
+    const unsigned id=v>>23&1;
+    contact[id].x=v&1023; contact[id].y=v>>10&1023; contact[id].down=(v>>20&1)!=0;
+    if(contact[1].down && !twoLogged) { twoLogged=true; ihu_log(L"[events] two fingers go to the phone"); }
+    const u8 report[12]={0,(u8)(contact[0].down?1:0),(u8)contact[0].x,(u8)(contact[0].x>>8),(u8)contact[0].y,(u8)(contact[0].y>>8),
+        1,(u8)(contact[1].down?1:0),(u8)contact[1].x,(u8)(contact[1].x>>8),(u8)contact[1].y,(u8)(contact[1].y>>8)};
     return hid("2a2a2a2a",report,sizeof report);
 }
 // Whose the sound is, told in the words of the radio's own CarPlay. When another source gets the car's sound, it is
@@ -428,8 +435,8 @@ static void fingers() {
     if(to-fingersDone>64) fingersDone=to-64;
     while(fingersDone!=to) {
         const unsigned v=shared::area->finger[fingersDone++%64];
-        // Of a row of moves only the last one counts.
-        if(fingersDone!=to && (v>>20&3)==3 && (shared::area->finger[fingersDone%64]>>20&3)==3) continue;
+        // Of a row of moves of the same finger only the last one counts.
+        if(fingersDone!=to && (v>>20&3)==3) { const unsigned next=shared::area->finger[fingersDone%64]; if((next>>20&3)==3 && (next>>23&1)==(v>>23&1)) continue; }
         finger(v);
     }
 }

@@ -24,6 +24,7 @@ static unsigned begun;
 #include "choice.h"
 #include "places.h"
 #include "call.h"
+#include "source.h"
 using namespace check;
 static Status status;
 static wchar_t base[260];
@@ -110,7 +111,8 @@ static int work(bool byRadio) {
       DeleteFileW(file); }
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[receiver] SensusCarPlay 1.0.13-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
+    ihu_log(L"[receiver] SensusCarPlay 1.0.14-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
+    source::repair(base);                                 // a wireless test cut short may have left the car's internet switched; put it back
     if(byRadio) ihu_log(L"[service] %u words, %s; its window was seen to open before: %u",(unsigned)service::argc,service::state==1 ? L"reported to the radio" : service::state ? L"NOT reported" : L"the radio's Qt does not come back",(unsigned)boot::proof);
     const bool old=boot::update();
     unsigned looked=begun,nowAt=0;
