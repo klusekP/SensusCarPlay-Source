@@ -104,7 +104,7 @@ int main() {
     go(1,0,2); assert(best==Started);                                    // busy at first
     go(1,0,99); assert(best==Starting && code==1); there=false; go(1); assert(best==Starting && code==126);
     unsigned half,open; places::knocks(52100,half,open); assert(half==1 && !open);
-    // ---- the readings around the switch: kinds and last numbers only
+    // ---- the readings of the network: kinds and last numbers only
     traces::tell(L"before"); traces::visitors(52100); traces::visitors(52100);
     for(const char *s:{"before: route to any .0/0 by inside the car .1, card 3","before: route to hotspot .0/24 by hotspot .1, card 4","3 routes, 2 shown","came 102, for others 104, sent on 105, thrown away 107, taken 108, no route 112","from here 204, to here 205, failed 206, open 208"}) assert(said.find(s)!=said.npos);
     assert(said.find("at our door: another .0, state 4")!=said.npos && said.find("at our door")==said.rfind("at our door"));
@@ -113,7 +113,7 @@ int main() {
     auto wait=[](unsigned ms) { const unsigned from=clock_; while(clock_-from<ms) hotspot::step(); };
     fresh(2,0); wait(1000); assert(hotspot::ready() && !toldOn && !strcmp(hotspot::name,"My Car") && !strcmp(hotspot::key,"secret-key") && hotspot::devices==1 && !wcscmp(queueName,L"ipi_server_3C"));
     // Then the values for the report: read once each, after all that is needed
-    wait(8000); assert((extra==std::vector<int>{0x402,0x30a,0x30f}) && hotspot::ready()); wait(20000); assert(extra.size()==3); hotspot::again=1; wait(3000); assert(extra.size()==4 && extra[3]==0x30f && !hotspot::again);
+    wait(8000); assert((extra==std::vector<int>{0x402,0x30a,0x30f}) && hotspot::ready()); wait(20000); assert(extra.size()==3);
     fresh(0,0); wait(1500); assert(toldOn==1 && !hotspot::ready()); wait(8000); assert(hotspot::ready() && toldOn==1 && hotspot::state()==1);
     fresh(1,1); wait(40000); assert(toldOn==2 && !hotspot::ready() && hotspot::state()==3); wifi=2; wait(8000); assert(hotspot::ready());      // by hand, later
     fresh(2,0); mute=1; wait(25000); assert(!hotspot::ready() && hotspot::state()==2);

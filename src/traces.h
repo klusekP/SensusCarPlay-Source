@@ -1,7 +1,6 @@
 #pragma once
-// What the radio's own network does before, during and after the switch of source.h, for the report: its routes, its
-// counters and who is at our door. Only read. It tells whether a phone that gets through does so by a route of the
-// radio's or by something outside it. The rules of the connectivity module itself cannot be read from here.
+// What the radio's own network does in the wireless test, for the report: its routes, its counters and who is at our door.
+// Only read. It tells whether a phone that gets through does so by a route of the radio's or by something outside it. The rules of the connectivity module itself cannot be read from here.
 // Addresses are told as a kind and their last number only.
 #include "places.h"
 namespace traces {

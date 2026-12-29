@@ -24,7 +24,6 @@ static wchar_t g_dir[260], g_base[260];                  /* "\HDD3\Qt\0x000000E7
 #include "voice.h"
 #include "libraries.h"
 #include "full.h"
-#include "fingers.h"
 #undef ihu_log
 static QString text(const wchar_t *s) { return QString::fromWCharArray((const ushort_t *)s, (int)ihu_wcslen(s)); }
 
@@ -132,7 +131,6 @@ public:
   int pressed=0; unsigned keysLogged=0;
   bool eventFilter(QObject *,QEvent *e) override {
     const int type=e->type();
-    fingers::see(e,type);
     if(type!=QEvent::KeyPress && type!=QEvent::KeyRelease) return false;
     QKeyEvent *k=reinterpret_cast<QKeyEvent*>(e);
     const int code=k->key(),key=code==0x01000080 || code==0x01000085 || code==0x01000086 ? 3 : code==0x01000083 ? 4 : code==0x01000082 ? 5 : 0;

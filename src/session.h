@@ -527,6 +527,7 @@ static void endSession() {
     for(Sounds &s:sounds) s.end();
     status->soundKind=0;
     clock_.phone=Address{}; mapAsked=mapTries=0;
+    contact[0]={}; contact[1]={}; twoLogged=false;        // a finger that was down when the phone went would be down for the next one
 }
 void Line::end() { if(owner==this) { endSession(); ++status->ended; } sock::close(line); line=None; n=pn=0; c.on=false; good=false; verify.open=setup.open=false; }
 static void idText(const plist::Reader &p,Ref r,char out[24]) {

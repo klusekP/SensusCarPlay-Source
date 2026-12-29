@@ -23,7 +23,7 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 1.0.15-beta");
+    ihu_log(L"[bluetooth] SensusCarPlay 1.0.16-beta");
     static const wchar_t *const reports[]={L"bluetooth.txt"};
     live::begin(base,reports,1,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
@@ -36,15 +36,10 @@ extern "C" int ihu_main(void) {
     net.port=air.port; memcpy(net.id,air.id,sizeof net.id); memcpy(net.mac,air.mac,sizeof net.mac); memcpy(net.number,air.number,6); net.ip=places::ours;
     if(!air.known) { ihu_log(L"[bluetooth] the receiver is not there"); shared::area->stop=1; __atomic_store_n(&b.done,1u,__ATOMIC_RELEASE); live::finish(); return 3; }
     HANDLE side=CreateThread(0,0,hotspot::run,0,0,0);
-    unsigned lookAt=0,begunSeen=0,upSeen=0,switchedAt=0,told=0; bool switched=false;
+    unsigned lookAt=0,begunSeen=0,upSeen=0,told=0;
     blue::run([&]{ return b.stop!=0 || status.step==check::StepDone; },[&]{
         b.step=blue::best; b.error=blue::code; b.tries=blue::tries_; b.hotspot=hotspot::state(); b.devices=hotspot::devices; b.beat=GetTickCount()-begun+1;
-        // Once a phone is really there (the chip is trusted) and the hotspot is on: ask the car to take its internet
-        // from the radio, so the phone may reach us through the hotspot. Put back to the SIM when the test ends.
-        if(!switched && blue::best>=blue::Trusted && hotspot::ready()) { switched=true; traces::tell(L"before"); switchedAt=GetTickCount(); int e; source::take(base,e); ihu_log(L"[source] asked the car to take its internet from the radio: %d (0 is good)",e); }
-        // Did it do that, and what has changed? 0 above only means that the question was taken.
-        static const unsigned after[]={2000,10000,30000,90000};
-        if(switched && told<4 && GetTickCount()-switchedAt>=after[told]) { static const wchar_t *const when[]={L"after 2 s",L"after 10 s",L"after 30 s",L"after 90 s"}; hotspot::again=1; traces::tell(when[told++]); }
+        if(!told && blue::best>=blue::Trusted) { told=1; traces::tell(L"a phone is there"); }
         if(lookAt && (int)(GetTickCount()-lookAt)<1000) return;
         lookAt=GetTickCount()|1;
         // The inner address when there is no other: a guest did not get there in our tests, but the car needs no phone for its internet.
@@ -60,10 +55,7 @@ extern "C" int ihu_main(void) {
         if(!net.name[0]) { memcpy(net.name,hotspot::name,sizeof net.name); memcpy(net.key,hotspot::key,sizeof net.key); }
         return true;
     },[&]{ return status.now ? 2 : status.joined ? 1 : 0; });
-    if(switched) { const int e=source::giveBack(base); ihu_log(L"[source] put the car's internet back to the SIM: %d (0 is good)",e);
-        for(int i=0;i<30;i++) { if(i==10) hotspot::again=1; b.beat=GetTickCount()-begun+1; Sleep(100); }
-        traces::tell(L"put back");
-    }
+    traces::tell(L"at the end");
     hotspot::over=1;
     if(side) { WaitForSingleObject(side,3000); CloseHandle(side); }
     shared::area->stop=1;                                 // the receiver has nobody to wait for now

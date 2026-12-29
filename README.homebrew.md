@@ -4,6 +4,13 @@ An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre 
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## 1.0.16-beta • Tidying up touch and the wireless test
+
+- **Two fingers on the map work in the car.** A finger that is on the screen while the iPhone disconnects is no longer still down for the next connection.
+- **Wireless test no longer switches the source of the car's internet.** The test in the car showed that it does not help: the radio then cannot reach the hotspot at all. If a test of 1.0.14 or 1.0.15 was cut short, the car's own SIM is put back at the next start.
+- The report of the wireless test no longer repeats the same error hundreds of times.
+- Wireless CarPlay does not work yet: the iPhone joins the car's hotspot, but does not reach the radio from there.
+
 ## 1.0.15-beta • The app opens again
 
 **1.0.14 does not open in the car: please update.** Its screen used something that the car's Qt 5.1 does not have. The car then waited for the app and did not open others, such as Homebrew, either. If that happened: hold the button below the centre screen until the radio restarts, then open Homebrew first and update.
