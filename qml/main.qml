@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "1.0.12 beta"
+    property string version: "1.0.13 beta"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -51,9 +51,9 @@ Item {
     property int libraryCount: 0
     property int libraryKept: 0
     property int libraryCopying: 0
-    property string libraryGuide: libraries===1 ? (libraryCopying ? "Copying to the USB stick" : "Reading the screen programs")+(libraryCount ? ": "+libraryDone+" of "+libraryCount : "")+". Keep the stick in and this screen open." :
+    property string libraryGuide: libraries===1 ? (libraryCopying ? "Copying to the USB stick" : "Reading the radio programs")+(libraryCount ? ": "+libraryDone+" of "+libraryCount : "")+". Keep the stick in and this screen open." :
         libraries===2 ? "Saved "+libraryKept+" of "+libraryCount+" files. You can remove the USB stick." :
-        libraries===3 ? "No USB stick found. Plug one in and tap again." : "The screen programs could not be copied. The report on the USB stick says why."
+        libraries===3 ? "No USB stick found. Plug one in and tap again." : "The radio programs could not be copied. The report on the USB stick says why."
     // CarPlay without a cable: 1 it works, 2 it is over, 3 it broke off. How far it came over Bluetooth;
     // the car's hotspot: 1 ready, 2 not told, 3 it does not go on; knocks: 1 our answer is lost, 2 the phone got through;
     // far: 1 a guest of the hotspot answers the radio, 2 the iPhone was found there, 4 it agreed to connect

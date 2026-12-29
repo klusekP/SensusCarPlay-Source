@@ -14,11 +14,11 @@ HANDLE CreateFileW(const wchar_t *n,DWORD,DWORD,void*,DWORD,DWORD,HANDLE) { asse
 BOOL ReadFile(HANDLE,void *to,DWORD n,DWORD *g,void*) { auto *b=(unsigned char*)to; memset(b,0,n); if(reg==0x30) { b[0]=3; b[1]=0x8c; } if(reg==0x31) memset(b,0x30,n); if(reg==0x11) b[1]=128; if(reg==0x12) memset(b,0x77,n); *g=n; return 1; }
 BOOL WriteFile(HANDLE,const void *p,DWORD n,DWORD *g,void*) { if(reg==0x20) asked.assign((const unsigned char*)p+2,(const unsigned char*)p+n); *g=n; return 1; }
 // The car's hotspot, as Telematics tells it, and the radio's addresses
-static int wifi=2,refuses,mute; static unsigned toldOn; static std::vector<Bytes> post; static unsigned process[64]={0,0x3c}; static bool made; static wchar_t queueName[40];
+static int wifi=2,refuses,mute; static std::vector<int> extra; static unsigned toldOn; static std::vector<Bytes> post; static unsigned process[64]={0,0x3c}; static bool made; static wchar_t queueName[40];
 static void *i_get() { return made ? process : 0; } static void i_make(void*) { made=true; } static void *q_new(void *p) { return p; } static int q_open(void*,const wchar_t *n,unsigned size,unsigned count) { wcscpy(queueName,n); assert(size==0x2000 && count==1); return 1; }
 static void put32(Bytes &b,size_t at,unsigned v) { for(int i=0;i<4;i++) b[at+i]=(unsigned char)(v>>8*i); }
 static int i_ask(const void *to,int c,unsigned,unsigned,unsigned kind,unsigned n,const unsigned char *d) { assert(to==(void*)0x77); if(mute) return 0; if(kind==2) { assert(c==0x400 && n==4 && *d==2); ++toldOn; if(!refuses) wifi=2; return 0; }
-    Bytes b(34+(c==0x40b ? 0x70 : 4)); put32(b,0,0x100a); put32(b,14,c); put32(b,26,0x20); put32(b,30,(unsigned)b.size()-34); if(c==0x400) put32(b,34,wifi); else { put32(b,34,1); strcpy((char*)&b[38],"My Car"); strcpy((char*)&b[34+0x25],"secret-key"); put32(b,34+0x68,1); } post.push_back(b); return 0; }
+    Bytes b(34+(c==0x40b ? 0x70 : 4)); put32(b,0,0x100a); put32(b,14,c); put32(b,26,0x20); put32(b,30,(unsigned)b.size()-34); if(c==0x400) put32(b,34,wifi); else if(c!=0x40b) { assert(!kind && !n && !d); extra.push_back(c); put32(b,34,6); if(c==0x30a) put32(b,26,0xe0); } else { put32(b,34,1); strcpy((char*)&b[38],"My Car"); strcpy((char*)&b[34+0x25],"secret-key"); put32(b,34+0x68,1); } post.push_back(b); return 0; }
 static int q_get(void*,unsigned char *to,unsigned cap,unsigned *got,unsigned ms) { if(post.empty()) { clock_+=ms; return 3; } assert(post[0].size()<=cap); memcpy(to,post[0].data(),post[0].size()); *got=post[0].size(); post.erase(post.begin()); return 0; }
 HANDLE CreateThread(void*,DWORD,DWORD(*f)(void*),void *a,DWORD,DWORD*) { f(a); return (HANDLE)3; }
 int wsprintfW(wchar_t *o,const wchar_t *f,...) { va_list v; va_start(v,f); int n=vswprintf(o,40,f,v); va_end(v); return n; }
@@ -105,6 +105,8 @@ int main() {
     lastError=0; auto fresh=[](int w,int r) { using namespace hotspot; known=0; mode=-1; onSince=began=refused=nameAt=modeAt=switchAt=switches=devices=0; memset(name,0,sizeof name); wifi=w; refuses=r; toldOn=0; post.clear(); };
     auto wait=[](unsigned ms) { const unsigned from=clock_; while(clock_-from<ms) hotspot::step(); };
     fresh(2,0); wait(1000); assert(hotspot::ready() && !toldOn && !strcmp(hotspot::name,"My Car") && !strcmp(hotspot::key,"secret-key") && hotspot::devices==1 && !wcscmp(queueName,L"ipi_server_3C"));
+    // Then the values for the report: read once each, after all that is needed
+    wait(8000); assert((extra==std::vector<int>{0x402,0x30a,0x30f}) && hotspot::ready()); wait(20000); assert(extra.size()==3);
     fresh(0,0); wait(1500); assert(toldOn==1 && !hotspot::ready()); wait(8000); assert(hotspot::ready() && toldOn==1 && hotspot::state()==1);
     fresh(1,1); wait(40000); assert(toldOn==2 && !hotspot::ready() && hotspot::state()==3); wifi=2; wait(8000); assert(hotspot::ready());      // by hand, later
     fresh(2,0); mute=1; wait(25000); assert(!hotspot::ready() && hotspot::state()==2);

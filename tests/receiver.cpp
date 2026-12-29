@@ -80,7 +80,7 @@ static int w_state(unsigned,int,int,void*,int*);
 // ---- the radio's navigation, for programs.h
 static Bytes image(16384); static int step_; static bool headless;
 static HANDLE t_snap(DWORD f,DWORD) { step_=0; return (HANDLE)(size_t)(f&15); } static BOOL t_close(HANDLE) { return 1; }
-static BOOL t_proc(HANDLE h,void *v) { assert(h==(HANDLE)2); auto &p=*(programs::Process*)v; assert(p.size==sizeof p); const wchar_t *n[]={L"NK.EXE",L"navi.exe",L"hmimanager.exe"}; if(step_>2) return 0; wcscpy(p.exe,n[step_]); p.id=50+step_++; p.base=0x10000; return 1; }
+static BOOL t_proc(HANDLE h,void *v) { assert(h==(HANDLE)2); auto &p=*(programs::Process*)v; assert(p.size==sizeof p); const wchar_t *n[]={L"NK.EXE",L"navi.exe",headless ? L"telematics.exe" : L"hmimanager.exe"}; if(step_>2) return 0; wcscpy(p.exe,n[step_]); p.id=50+step_++; p.base=0x10000; return 1; }
 static BOOL t_mod(HANDLE h,void *v) { assert(h==(HANDLE)8); auto &p=*(programs::Module*)v; assert(p.size==sizeof p); const wchar_t *n[]={L"MapDraw.dll",L"coredll.dll",L"Text.dll",headless ? L"hmiparts.dll" : L"graphicslib.dll",L"navi_main.dll"}; if(step_>4) return 0; wcscpy(p.name,n[step_]); p.base=step_>2 ? 0x10000 : headless ? 0x90000 : 0; p.bytes=headless && step_!=2 ? 16384 : 0; wsprintfW(p.path,L"%s",step_?L"":L"\\SD2\\APL\\MapDraw.dll"); ++step_; return 1; }
 static HANDLE t_open(DWORD,BOOL,DWORD id) { assert(id>=50 && id<=52); return (HANDLE)(size_t)id; } static HANDLE t_load(const wchar_t *n,HANDLE,DWORD f) { assert(f==1); return std::wstring(n)==L"libIMGegl.dll" ? 0 : (HANDLE)0xbf8bfb1c; }
 static BOOL t_read(HANDLE id,const void *a,void *to,DWORD n,DWORD *got) { const size_t at=(size_t)a-0x10000; assert(id==(HANDLE)51 || id==(HANDLE)52 || id==(HANDLE)0x42); if(at+n>image.size()) return 0; if(at==8192 || (headless && !at)) return 0; memcpy(to,&image[at],n); *got=n; return 1; }
@@ -98,10 +98,10 @@ int main(int c,char **v) {
       static int beats; programs::save(L"\\UH1\\S",[]{ ++beats; }); puts(said.substr(said.find("[programs]")-5).c_str());
       assert(beats && disk[L"\\UH1\\S\\MapDraw.dll"]==big && !disk.count(L"\\UH1\\S\\Text.dll") && disk[L"\\UH1\\S\\GraphicsLib.dll"].size()==5000 && disk[L"\\UH1\\S\\Navi.exe"].size()==6000); auto &d=disk[L"\\UH1\\S\\Navi-pamiec.bin"]; assert(d.size()==16384 && d[12288]==7 && !memcmp(&d[4116],w,16));
       assert(said.find("libIMGegl.dll cannot be loaded")!=said.npos && disk[L"\\UH1\\S\\GraphicsLib-pamiec.bin"]==d && disk[L"\\UH1\\S\\navi_main-dane.bin"]==d && said.find("wsegl-pamiec.bin: nothing at 0")!=said.npos && said.find("640 x 480 at 11014: 1ceec000 1cdc0000")!=said.npos && said.find("unread pages 1")!=said.npos);
-      // The button: HMIManager.exe and what it has loaded, read out of it; the first page cannot be read, as in the car. A second time only what is not whole.
+      // The button: Telematics.exe and what it has loaded, read out of it; the first page cannot be read, as in the car. A second time only what is not whole.
       const std::wstring L1=L"\\UH1\\SensusCarPlay\\",O1=L"\\X\\data\\",E=L"-pamiec.bin"; Bytes w4=image; for(int i=0;i<4096;i++) w4[i]=w4[8192+i]=0; headless=true;
       auto go=[&]{ libraries::state=0; libraries::start(L"\\X\\"); assert(libraries::state==1); for(int i=0;i<3000 && libraries::state==1;i++) { usleep(1000); libraries::look(); } };
-      go(); assert(libraries::state==2 && libraries::count==4 && libraries::kept==3 && libraries::done==4 && disk[L1+L"HMIManager.exe"+E]==w4 && disk[L1+L"navi_main.dll"+E]==w4 && disk[L1+L"hmiparts.dll"+E]==w4 && !disk.count(L1+L"MapDraw.dll"+E) && !disk.count(L1+L"coredll.dll"+E) && !disk.count(O1+L"navi_main.dll"+E));
+      go(); assert(libraries::state==2 && libraries::count==4 && libraries::kept==3 && libraries::done==4 && disk[L1+L"Telematics.exe"+E]==w4 && disk[L1+L"navi_main.dll"+E]==w4 && disk[L1+L"hmiparts.dll"+E]==w4 && !disk.count(L1+L"MapDraw.dll"+E) && !disk.count(L1+L"coredll.dll"+E) && !disk.count(O1+L"navi_main.dll"+E));
       disk[L1+L"navi_main.dll"+E].resize(8192); disk[L1+L"hmiparts.dll"+E][12288]=9; go();
       assert(libraries::kept==3 && disk[L1+L"navi_main.dll"+E]==w4 && disk[L1+L"hmiparts.dll"+E][12288]==9);
       // Already read, but not on the stick yet

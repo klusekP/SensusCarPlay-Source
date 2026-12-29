@@ -8,10 +8,14 @@
 //   0x40b: +0 devices, +4 name (33), +0x25 password (65), +0x68 band, +0x6c state
 //   0x400: what the car's Wi-Fi does: 0 nothing, 1 it is in a network, 2 it is a hotspot. Kind 2 with such a number changes it.
 // Should Telematics not tell: when somebody opens the car's hotspot page, name and password go through a shared memory.
+//   0x402, 0x30a, 0x30f: in the module's own messages these stand next to the one for the Wi-Fi (0x400). They are only read, once each,
+//   for the report: where the channel and the source of the car's internet are told is not known yet.
 // Neither the name nor the password is ever in the report.
 namespace hotspot {
 using u8=unsigned char; using U=unsigned;
-enum : U { Name=0x40b, Mode=0x400, Answer=0x100a, Room=0x2000 };
+enum : U { Name=0x40b, Mode=0x400, Answer=0x100a, Room=0x2000, Read=3 };
+static const U more[]={0x402,0x30a,0x30f};                 // questions Read, Read+1, ...
+enum : U { Mores=sizeof more/sizeof *more };
 static struct {
     void *(*instance)(); void (*make)(void*); int (*request)(const void*,int,U,U,U,U,const u8*); const void *telematics;
     void *(*queue)(void*); int (*open)(void*,const wchar_t*,U,U); int (*receive)(void*,u8*,U,U*,U);
@@ -21,6 +25,7 @@ static char name[34],key[66];
 static volatile U known,asking,over,devices,band;
 static volatile int mode=-1;                              // -1: not known
 static volatile U onSince,began,refused;                  // refused: it was told to go on and did not
+static U reads,readAt;
 static U question,nameAt,modeAt,switchAt,switches;
 static bool opened,useless;
 static U word(const u8 *p) { return p[0]|p[1]<<8|p[2]<<16|(U)p[3]<<24; }
@@ -49,7 +54,8 @@ static bool openBox() {
 static DWORD ask(void*) {
     static const U on=2;
     const U q=question,t=GetTickCount();
-    const int e=q==2 ? api.request(api.telematics,(int)Mode,0,0,2,4,(const u8*)&on) : api.request(api.telematics,(int)(q ? Mode : Name),0,0,0,0,0);
+    const int e=q==2 ? api.request(api.telematics,(int)Mode,0,0,2,4,(const u8*)&on) : api.request(api.telematics,(int)(q>=Read ? more[q-Read] : q ? Mode : Name),0,0,0,0,0);
+    if(q>=Read) { ihu_log(L"[hotspot] asked for %x: %d (0 is good), %u ms",more[q-Read],e,GetTickCount()-t); __atomic_store_n(&asking,0u,__ATOMIC_RELEASE); return 0; }
     static int told[3]={-1,-1,-1};
     if(e!=told[q] || q==2) { told[q]=e; ihu_log(L"[hotspot] %s: %d (0 is good), %u ms",q==2 ? L"told to go on" : q ? L"asked whether it is on" : L"asked for its name",e,GetTickCount()-t); }
     __atomic_store_n(&asking,0u,__ATOMIC_RELEASE);
@@ -86,6 +92,11 @@ static void answered(const u8 *m,U n) {
         band=word(d+0x68); devices=word(d);
         take(a,b,L"the car");
         memset(a,0,sizeof a); memset(b,0,sizeof b);
+    } else for(U i=0;i<Mores;i++) if(command==more[i]) {
+        // Up to four numbers. What is longer could name something, then only its length
+        U v[4]={};
+        if(size<=16 && size<=n-34) memcpy(v,m+34,size);
+        ihu_log(L"[hotspot] %x says: result %d, kind %x, %u bytes: %x %x %x %x",command,(int)word(m+10),word(m+26),size,v[0],v[1],v[2],v[3]);
     }
 }
 // ---- the car's own hotspot page, read along: a number, name and password (length, 16-bit letters filled up to 4 bytes), two numbers, a 1
@@ -161,6 +172,8 @@ static void step() {
         if((mode==0 || mode==1) && switches<2 && (!switches || t-switchAt>15000)) { q=2; ++switches; switchAt=t; modeAt=t-1000; }
         else if(!modeAt || (int)(t-modeAt)>(mode==2 ? 10000 : 2000)) { q=1; modeAt=t|1; }
         else if(!nameAt || (int)(t-nameAt)>5000) { q=0; nameAt=t|1; }
+        // Last, when all that is needed is there: a question that is never answered would hold up the others
+        if(q<0 && known && mode==2 && reads<Mores && (!readAt || (int)(t-readAt)>1000)) { q=(int)(Read+reads++); readAt=t|1; }
         if(q>=0) { asking=1; question=(U)q; HANDLE h=CreateThread(0,0,ask,0,0,0); if(h) CloseHandle(h); else asking=0; }
     }
     if(switches==2 && mode!=2 && t-switchAt>15000 && !refused) { refused=1; ihu_log(L"[hotspot] the car does not switch it on"); }

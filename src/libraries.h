@@ -1,6 +1,6 @@
 #pragma once
-// The button "Get screen programs": the two programs of the radio that draw the tiles and the list of sources, HMIManager.exe
-// and DIMManager.exe, with what they have loaded, for the driver's stick. They are read as they stand in memory, the way
+// The button "Copy programs to USB": the radio's programs that speak with the car's connectivity module, with what they have
+// loaded, for the driver's stick. Before 1.0.13 it was the two that draw the tiles and the list of sources. They are read as they stand in memory, the way
 // quiet.h reads DiPO.exe: no library is loaded for that and nothing is written into them. First into the app's own folder,
 // then to the stick, slowly and behind everything else, because an earlier way (0.15.2) made the radio stand still. Each
 // step is named in the report before it is taken. The libraries of DiPO.exe itself were fetched in this way with 0.15.3.
@@ -14,8 +14,9 @@ static unsigned count,done,kept,copying;                  // for the window
 static Part part[128];
 static const wchar_t *base_;
 static unsigned char piece[65536];
-static HANDLE program[2];
-static const wchar_t *const target[2]={L"DIMManager.exe",L"HMIManager.exe"};
+static const wchar_t *const target[]={L"Telematics.exe",L"WLAN.exe",L"Communication.exe",L"CommManager.exe"};
+enum { Targets=sizeof target/sizeof *target };
+static HANDLE program[Targets];
 static BOOL (*readOf)(HANDLE,const void*,void*,DWORD,DWORD*);
 static DWORD begun;
 static bool late() { return GetTickCount()-begun>Patience; }
@@ -53,13 +54,13 @@ static bool list() {
     const struct { void *to; HANDLE from; const wchar_t *name; } all[]={{&readOf,core,L"ReadProcessMemory"},{&openOf,core,L"OpenProcess"},{&snapshot,lib,L"CreateToolhelp32Snapshot"},{&shut,lib,L"CloseToolhelp32Snapshot"},
         {&first,lib,L"Process32First"},{&next,lib,L"Process32Next"},{&firstPart,lib,L"Module32First"},{&nextPart,lib,L"Module32Next"}};
     for(auto &a:all) { void *f=a.from ? (void*)GetProcAddressW(a.from,a.name) : 0; if(!f) { ihu_log(L"[libraries] missing %s",a.name); return false; } memcpy(a.to,&f,sizeof f); }
-    DWORD id[2]={},base[2]={};
+    DWORD id[Targets]={},base[Targets]={};
     HANDLE h=snapshot(0x40000002,0);
     if(!h || h==INVALID_HANDLE_VALUE) { ihu_log(L"[libraries] the programs are not told, error %u",GetLastError()); return false; }
     p.size=sizeof p;
-    if(first(h,&p)) do { for(int k=0;k<2;k++) if(programs::same(p.exe,target[k])) { id[k]=p.id; base[k]=p.base; } p.size=sizeof p; } while(next(h,&p));
+    if(first(h,&p)) do { for(int k=0;k<Targets;k++) if(programs::same(p.exe,target[k])) { id[k]=p.id; base[k]=p.base; } p.size=sizeof p; } while(next(h,&p));
     shut(h);
-    for(int k=0;k<2;k++) {
+    for(int k=0;k<Targets;k++) {
         if(!id[k]) { ihu_log(L"[libraries] %s does not run",target[k]); continue; }
         if(!(program[k]=openOf(0,0,id[k])) && !(program[k]=openOf(0x1f0fff,0,id[k]))) { ihu_log(L"[libraries] %s cannot be opened, error %u",target[k],GetLastError()); continue; }
         if(!base[k]) base[k]=0x10000;
@@ -69,7 +70,7 @@ static bool list() {
         add(target[k],base[k],n,program[k]);
     }
     // The programs themselves come before what they have loaded
-    for(int k=0;k<2;k++) {
+    for(int k=0;k<Targets;k++) {
         if(!program[k]) continue;
         h=snapshot(0x40000008,id[k]);
         if(!h || h==INVALID_HANDLE_VALUE) { ihu_log(L"[libraries] the parts of %s are not told, error %u",target[k],GetLastError()); continue; }

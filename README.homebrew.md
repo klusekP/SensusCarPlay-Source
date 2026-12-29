@@ -4,6 +4,15 @@ An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre 
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## 1.0.13-beta • Readings for wireless CarPlay and for two fingers on the map
+
+CarPlay over the cable works as in 1.0.12. This version only collects what is needed for the next steps.
+
+- **Copy programs to USB** (Settings, **Test**) now copies the radio's programs that talk to the car's connectivity module, which makes the Wi-Fi hotspot. It only reads them. The files belong to Volvo and may contain the name and password of your hotspot: do not publish them.
+- **Wireless test** also reads three more values from the module. They may tell the hotspot's channel and where the car takes its internet from.
+- The report says how many fingers the centre screen notices at once. Two fingers do not zoom the map yet.
+- **Not tested in the car yet.**
+
 ## 1.0.12-beta • The car icon in CarPlay works
 
 - The icon that iOS adds to the CarPlay screen now has the look and the name of SensusCarPlay, instead of an empty placeholder.
