@@ -85,6 +85,11 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 calls.clear(); press('resizeSwitch')
                 if name == 'start' and enabled: view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-live.png'))      # docs/live-tile-setting.png
                 assert calls == ([] if state.get('running') == 1 else [15 if enabled else 14]), (name, calls)
+            for enabled in (0, 1):
+                root.setProperty('hudGuidance', enabled)
+                calls.clear(); press('hudSwitch')
+                assert calls == ([] if state.get('running') == 1 else [17 if enabled else 16]), (name, calls)
+            root.setProperty('hudGuidance', 0)
             press('tab1'); assert root.property('page') == 2; press('tab0'); assert root.property('page') == 1; press('tab1'); QTest.qWait(20)
             view.grabWindow().save(str(base/f'out/{name}-test.png')); calls.clear()
             press('button0'); press('button1')
