@@ -185,6 +185,9 @@ a second address, from the phone that gives the internet, and our receiver answe
 **The radio goes to the phone** ([call.h](../src/call.h), [dns.h](../src/dns.h), since 0.14.0, not tried in a car). An iPhone has a service `_carplay-ctrl._tcp` and may wait until the receiver asks it there to connect (`GET /ctrl-int/1/connect`), as LIVI and
 mhi2-wireless-carplay do. Multicast may not pass the module, so each address of the hotspot's network (192.168.55.x, as seen in one car) gets an echo and a Bonjour question of its own. The report says who answered.
 
+**What the switch of the internet source does** ([source.h](../src/source.h), [traces.h](../src/traces.h), since 1.0.14). Around the switch the report has the source as the car tells it, the radio's routes (the same mark: nothing has changed), its counters and who is at our door.
+A guest's own address there means plain routing, the address of a box between means NAT. The rules of the connectivity module cannot be read from the radio; they only show in what arrives.
+
 Not known yet: whether the module lets the radio through to its guests. The report says whether connections were begun at our door and not finished, which would mean that the phone reaches us but our answer
 does not get back.
 

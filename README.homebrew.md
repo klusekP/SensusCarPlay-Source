@@ -10,6 +10,7 @@ CarPlay over the cable works as in 1.0.13.
 
 - **Two fingers on the centre screen** are now passed on to the phone, so the map can be zoomed and turned the way it is in a factory CarPlay. One finger works as before.
 - **Wireless test** now also, once the phone is there over Bluetooth, asks the car's connectivity module to take its internet from the radio for the length of the test, in case that is what lets the phone reach the radio through the hotspot. It is put back to the car's own SIM when the test ends, and the next start puts it back too, should the test be cut short. The car may be without its own internet while the test runs.
+- The report of that test now says whether the car really changed the source, what the radio's routes and network counters are before, during and after it, and what kind of address knocks at the receiver. These are only read; whole addresses are not in the report.
 
 ## 1.0.13-beta • Readings for wireless CarPlay and for two fingers on the map
 

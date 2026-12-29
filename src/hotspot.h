@@ -26,6 +26,7 @@ static volatile U known,asking,over,devices,band;
 static volatile int mode=-1;                              // -1: not known
 static volatile U onSince,began,refused;                  // refused: it was told to go on and did not
 static U reads,readAt;
+static volatile U again;                                 // set: ask once more where the internet comes from (traces.h)
 static U question,nameAt,modeAt,switchAt,switches;
 static bool opened,useless;
 static U word(const u8 *p) { return p[0]|p[1]<<8|p[2]<<16|(U)p[3]<<24; }
@@ -172,6 +173,7 @@ static void step() {
         if((mode==0 || mode==1) && switches<2 && (!switches || t-switchAt>15000)) { q=2; ++switches; switchAt=t; modeAt=t-1000; }
         else if(!modeAt || (int)(t-modeAt)>(mode==2 ? 10000 : 2000)) { q=1; modeAt=t|1; }
         else if(!nameAt || (int)(t-nameAt)>5000) { q=0; nameAt=t|1; }
+        if(q<0 && again) { again=0; q=(int)(Read+Mores-1); }
         // Last, when all that is needed is there: a question that is never answered would hold up the others
         if(q<0 && known && mode==2 && reads<Mores && (!readAt || (int)(t-readAt)>1000)) { q=(int)(Read+reads++); readAt=t|1; }
         if(q>=0) { asking=1; question=(U)q; HANDLE h=CreateThread(0,0,ask,0,0,0); if(h) CloseHandle(h); else asking=0; }
