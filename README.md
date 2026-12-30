@@ -40,6 +40,7 @@ repository is the source code. [How it works](docs/how-it-works.md) tells what w
 | Map with route information on the driver display | works, without flicker since 0.7.0 |
 | Apple Maps and Google Maps on the driver display | both work |
 | Music, Siri with its answers | works |
+| Navigation prompts, with music or the radio turned down | works since 1.0.17 |
 | No "Apple CarPlay connection error" from the car's own CarPlay | works since 0.8.1 |
 | Phone calls | work since 0.21.0 |
 | Siri while the radio plays, music that goes on after an interruption | new in 0.15.0, not confirmed |

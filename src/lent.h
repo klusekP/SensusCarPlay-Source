@@ -7,7 +7,7 @@ namespace lent {
 enum : unsigned { Phone=0x11, Speech=0x12, Notice=0x13, Other=0x14 };  // the kinds of sound the radio tells apart
 enum : unsigned { CarPlay=0x23, Room=0x2000, NoMessage=3 };
 static int (*status)(int,unsigned char,unsigned short,unsigned short);
-static int (*statusTo)(int,unsigned char,unsigned short,unsigned short,unsigned short,short);     // with how fast and to how many decibels the radio turns the rest down
+static int (*statusTo)(int,unsigned char,unsigned short,unsigned short,unsigned short,short);     // the same with milliseconds and decibels
 static void *(*instance)(),(*make)(void*),*(*queue)(void*);
 static int (*open)(void*,const wchar_t*,unsigned,unsigned),(*receive)(void*,unsigned char*,unsigned,unsigned*,unsigned);
 alignas(8) static unsigned face[512],box[64];            // objects of the radio's, with more room than they take
@@ -50,7 +50,7 @@ static void listen() {
 static volatile unsigned within; static volatile int level;               // for a notice (voice.h)
 static void say(unsigned kind,bool on) {
     const unsigned t=GetTickCount();
-    // As the radio's own CarPlay: a notice says how much and how fast the rest is turned down, and at its end how fast it comes back
+    // A notice says how fast and how far the rest is turned down, and at its end how fast it comes back
     const int e=kind==Notice && statusTo ? statusTo((int)CarPlay,on,0,(unsigned short)kind,(unsigned short)within,(short)(on ? level : 0)) : status((int)CarPlay,on,0,(unsigned short)kind);
     ihu_log(L"[lent] %s, kind %x: %d (0 is good), %u ms",on ? L"asked for the car's sound" : L"given back",kind,e,GetTickCount()-t);
     if(on) { have=e ? 0 : kind; result=e; __atomic_store_n(&done,1u,__ATOMIC_RELEASE); } else have=0;

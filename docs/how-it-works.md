@@ -87,6 +87,10 @@ source. Until 1.0.6 our music went to "RG Output" even while CarPlay was the sou
 "Compress Audio Output" at the phone's rate, without asking for the sound of short ones. If CarPlay does not become the source, or that output does not open or takes nothing, music goes the
 old way. "Music output" in the tab Test chooses the old way by hand (the file `data\music-old`). In the car music sounds clearly better this way (1.0.7).
 
+For navigation prompts the radio's own CarPlay offers the iPhone 44.1 and 48 kHz only. The iPhone takes the lowest format it is offered, so an app that also offers 8 kHz gets the
+quality of a telephone call. The iPhone sends `duckAudio` with a time and a level in decibels before a prompt, and `unduckAudio` after it. The factory CarPlay
+hands both to `GetSoundOutStatus` with the kind `0x13` and speaks on "RG Output2"; the radio then turns down what it plays and does not mute it.
+
 While CarPlay is the source, the radio hands the buttons for next, previous and play only to its own CarPlay; to the app comes no key at all (seen in the
 car with 0.16.0). Since 0.17.0 they are read along where the radio's programs call each other (`src/wheel.h`). The radio's own CarPlay also tells
 the HMI when it runs; since 0.17.0 the app does so too (`src/present.h`), as "Apple CarPlay" was missing among the sources. In the car the buttons

@@ -61,12 +61,13 @@ static bool wanted;                                       // the phone plays, an
 // Music too when the radio can be asked for CarPlay as its source (route.h), or once the car has refused us its sound:
 // after the driver has chosen the radio it does so until it starts anew.
 static bool lendable() { const Sound &s=area->sound[0]; return lendNew && s.on && (s.kind!=1 || ((refused || area->routed) && wanted)) && (s.call || !ours) && lent::ready(); }
-// The same for directions: their stream begins before the voice and stays after it.
+// When something was last heard of the directions: their stream begins before the voice and stays after it.
 static unsigned voiceAt,voiceScanned,voiceTurn;
 enum : int { VoiceEnd=400, DuckMost=20000 };
 static bool voiceHeard() { return voiceAt && (int)(GetTickCount()-voiceAt)<VoiceEnd; }
 // The phone wants quiet for a voice. Not for ever: its word that it is over may be lost.
 static bool ducked() { const unsigned d=area->duck; return d && (int)(GetTickCount()-d)<DuckMost; }
+static bool voiceNow() { return voiceHeard() || (ducked() && area->sound[1].on); }
 static void scanVoice() {
     Sound &s=area->sound[1];
     const unsigned in=__atomic_load_n(&s.in,__ATOMIC_ACQUIRE);
@@ -128,9 +129,8 @@ static void fill(short *out,unsigned rate) {
     static int mix[Frames*2];
     memset(mix,0,sizeof mix);
     add(1,mix,rate,256);
-    const bool voice=voiceHeard() || (ducked() && area->sound[1].on);
     const int low=area->sound[0].kind==1 ? 90 : 256;      // music is softer while somebody speaks
-    if(voice) level=level>low+16 ? level-16 : low; else level=level<252 ? level+4 : 256;
+    if(voiceNow()) level=level>low+16 ? level-16 : low; else level=level<252 ? level+4 : 256;
     add(0,mix,rate,level);
     for(unsigned i=0;i<part*2;i++) out[i]=(short)(mix[i]>32767 ? 32767 : mix[i]<-32768 ? -32768 : mix[i]);
 }
@@ -338,14 +338,15 @@ next:
     ihu_log(L"[lent] over after %u parts, the car's sound is %s",written,ours ? L"ours" : L"another's");
     return good;
 }
-// Directions while the car plays something of its own. The radio's own CarPlay asks for this kind of sound (0x13) and speaks on "RG Output2";
-// and says to how many decibels the radio is to turn its own down. The second output (playOn) made it silent. False: this way does not work here.
+// Directions while the car plays something of its own, the way of the radio's own CarPlay: it asks for a notice (lent.h), says to how many
+// decibels the radio is to turn the rest down, and speaks on "RG Output2". The second output (playOn) makes the radio silent instead; it is
+// for cars where this way has failed twice.
 static unsigned noticeFails;
+static bool noticeWorks() { return noticeFails<2 && lent::ready(); }
 static bool playNotice() {
     static short samples[Buffers][Frames*2]; static Header header[Buffers];
-    if(noticeFails>1 || !lent::ready()) return false;
     const unsigned d=named(L"RG Output2");
-    // What the phone has said; without that a third, as over its own music
+    // As the phone has said; if it has not, about a third, as with its own music
     const bool told=ducked() && area->duckTo<=0;
     lent::level=told ? area->duckTo : -10; lent::within=told && area->duckMs ? area->duckMs : 300;
     ihu_log(L"[voice] the rest is to go to %d dB within %u ms",lent::level,lent::within);
@@ -378,13 +379,13 @@ static bool playNotice() {
     ihu_log(L"[voice] over after %u parts",written);
     return good;
 }
-// While nobody speaks nothing is asked for, and only the last tenth of a second is kept
-static bool noticeReady() {
-    if(noticeFails>1 || !lent::ready()) return true;      // the way before 1.0.17 decides for itself
-    if(voiceHeard() || (ducked() && area->sound[1].on)) return true;
+// True: it is seen to. While nobody speaks nothing is asked for, and only the last tenth of a second is kept.
+static bool directions() {
+    if(!noticeWorks()) return false;
+    if(voiceNow()) return playNotice();
     Sound &s=area->sound[1]; const unsigned c=s.channels ? s.channels : 1,have=waiting(1),keep=s.rate/10;
     if(have>keep) __atomic_store_n(&s.out,s.out+(have-keep)*c,__ATOMIC_RELEASE);
-    return false;
+    return true;
 }
 static volatile int again;                                // the driver has pressed a button for the phone: ask anew
 // Asks for the main sound. In the car it was given once and then refused for good, after another source had had it or
@@ -429,8 +430,7 @@ static DWORD run(void*) {
         } else if(ours && (wanted || waiting(1)>1)) {
             failed=playOn(4) ? 0 : failed+1;
             if(!ours) { stopped(resources); if(wanted) { wanted=false; __atomic_store_n(&area->taken,area->taken+1,__ATOMIC_RELEASE); ihu_log(L"[sound] another source has the car's sound"); } }
-        } else if(!ours && !wanted && waiting(1)>1 && (!noticeReady() || playNotice())) {
-        } else if(!ours && waiting(1)>1 && askInfo) {
+        } else if(!ours && waiting(1)>1 && (wanted || !directions()) && askInfo) {
             const int r=askInfo(resources)&255; const bool got=wait(infoOurs,300);
             ihu_log(L"[sound] asked for the second output: %d, it is %s",r,got ? L"ours" : L"not ours");
             if(got) { failed=playOn(3) ? 0 : failed+1; if(infoOurs && giveInfo) giveInfo(resources); infoOurs=0; } else { Sleep(200); drop(1); }
