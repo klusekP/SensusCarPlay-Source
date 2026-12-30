@@ -14,6 +14,8 @@ struct Area {
     check::Status status;
     Sound sound[2];                                      // the main one, and directions
     unsigned soundReady,soundError,source,taken,returned,gaps,cuts;      // source: what the car plays, as its own CarPlay is told (quiet.h). taken: how often another source took the car's sound away; returned: how often it came back on its own
+    unsigned duck;                                       // since when the phone wants its music softer for a voice, 0: it does not (session.h)
+    unsigned duckMs; int duckTo;                         // how fast, and to how many decibels, 1: not said
     unsigned routed,asked;                               // route.h: the radio can be asked for CarPlay as its source; when it was, 0 never
     unsigned window;                                     // the last sign of the app's window: the radio may close it (reopen.h)
     unsigned seen;                                       // it is on the screen
@@ -37,7 +39,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea23");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea26");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;

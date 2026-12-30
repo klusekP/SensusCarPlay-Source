@@ -18,6 +18,7 @@ run() { local n=$1; shift; perl -e 'alarm 60; exec @ARGV' "$@" > "$T/$n.out" 2>&
 for n in voice plane quiet route wheel decoder bluetooth names dns full fourth choice home boot live; do run $n "$T/$n"; done
 run voice-lent "$T/voice" lent
 run voice-media "$T/voice" media
+run voice-notice "$T/voice" notice
 for way in programs yes no silent; do run receiver-$way "$T/receiver" $way; done
 run phone "$P" tests/phone.py "$T/host" "$T"
 run preview "$P" preview.py --test

@@ -270,10 +270,12 @@ static unsigned info() {
     for(const char *n:names) latency(a,100,n);
     latency(a,101,0); latency(a,101,"default");
     // Plain samples only: nothing here unpacks AAC or Opus. A call at 8, 16 or 24 kHz, as the radio's own CarPlay offers it: the voices' output takes no other.
+    // Directions (101) at 44.1 kHz only: of several the phone takes the lowest, and spoke at 8 kHz, like a telephone (its own log, and all 51 in ours).
+    // The radio's own CarPlay offers 44.1 and 48 kHz for them, nothing lower.
     a=w.set(r,"audioFormats",w.array());
     const unsigned pcm=0xffc,mono=0x554;
-    format(a,100,"compatibility",pcm,mono); format(a,101,"compatibility",pcm,0); format(a,100,"default",pcm,mono); format(a,100,"alert",pcm,0);
-    format(a,100,"media",0x800,0); format(a,100,"telephony",0x54,0x54); format(a,100,"speechRecognition",mono,mono); format(a,101,"default",pcm,0);
+    format(a,100,"compatibility",pcm,mono); format(a,101,"compatibility",0x800,0); format(a,100,"default",pcm,mono); format(a,100,"alert",pcm,0);
+    format(a,100,"media",0x800,0); format(a,100,"telephony",0x54,0x54); format(a,100,"speechRecognition",mono,mono); format(a,101,"default",0x800,0);
     a=w.set(r,"extendedFeatures",w.array());
     w.add(a,w.text("vocoderInfo")); w.add(a,w.text("enhancedRequestCarUI"));
     a=w.set(r,"displays",w.array());
@@ -694,6 +696,14 @@ bool Line::handle(const Request &r) {
             const Ref all=p.get(p.get(p.root(),"params"),"resources");
             for(unsigned i=0;i<p.items(all) && i<4;i++) { const Ref o=p.item(all,i); ihu_log(L"[control]   of the %s: %u, for good %u",p.small(p.get(o,"resourceID"))==2 ? L"sound" : L"screen",p.small(p.get(o,"entity")),p.small(p.get(o,"permanentEntity"))); }
         }
+        // It says so shortly before a voice and at its end; the voice's stream stays for two seconds more (voice.h)
+        if(plist::length(t)==9 && !memcmp(t,"duckAudio",9)) {
+            const Ref o=p.get(p.root(),"params"); const int ms=p.whole(p.get(o,"durationMs"),0),db=p.whole(p.get(o,"volume"),1);
+            shared::area->duckMs=ms>0 && ms<10000 ? (unsigned)ms : 0; shared::area->duckTo=db>0 ? 1 : db<-144 ? -144 : db;
+            __atomic_store_n(&shared::area->duck,(unsigned)GetTickCount()|1,__ATOMIC_RELEASE);
+            ihu_log(L"[control]   by %d dB (1: not said) within %u ms",shared::area->duckTo,shared::area->duckMs);
+        }
+        if(plist::length(t)==11 && !memcmp(t,"unduckAudio",11)) shared::area->duck=0;
         if(plist::length(t)==9 && !memcmp(t,"requestUI",9)) {                      // home.h
             char url[16]={}; p.text(p.get(p.get(p.root(),"params"),"url"),url,sizeof url);
             const bool video=begins(url,plist::length(url),"videoplayback");
