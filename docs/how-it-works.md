@@ -44,6 +44,9 @@ of two displays:
 | driver display | 640 × 480, of which 464 × 380 are free of the gauges | `maps:/car/instrumentcluster?showCompass=no&showETA=yes&showSpeedLimit=user` |
 
 With that address the phone chooses the driver display's content itself. Google Maps brings its own picture there, with its information.
+**Settings > General > Driver display** picks one of the phone's three views for it: the map with the turn card (that address, the default),
+only the turn card (`maps:/car/instrumentcluster/instructioncard`), or only the map (`maps:/car/instrumentcluster/map`). A change is sent to
+the phone at once with `showUI`, also during a session, and kept in `data\dim-shows`.
 
 ## 4. The pictures
 
