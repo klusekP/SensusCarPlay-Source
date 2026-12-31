@@ -32,5 +32,6 @@ clang++ -std=c++17 -O1 -g -Wall -fsanitize=address,undefined tests/full.cpp -o "
 clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefined -Itests/fake tests/live.cpp -o "$T/live" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -Wno-unused-const-variable -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/lever.cpp -o "$T/lever" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -Wno-unused-const-variable -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/watch.cpp -o "$T/watch" & ids+=($!)
+clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -Wno-unused-const-variable -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/rules.cpp -o "$T/rules" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefined -Itests/fake tests/guidance.cpp -o "$T/guidance" & ids+=($!)
 for i in "${ids[@]}"; do wait "$i"; done

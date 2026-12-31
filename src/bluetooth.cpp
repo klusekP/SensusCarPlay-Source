@@ -15,6 +15,7 @@ static unsigned begun;
 #include "names.h"
 #include "live.h"
 #include "boot.h"
+#include "rules.h"
 // The phone that the car calls (bluetooth.h), and how many runs with a call ended without a word: after two of them nobody is called until the
 // phone has come by itself once more. Switching off the car ends a run like that as well.
 static wchar_t base[260];
@@ -56,6 +57,7 @@ extern "C" int ihu_main(void) {
     else ihu_log(L"[bluetooth] a phone to call: %u",(unsigned)blue::known);
     steps::quick=blue::known;
     HANDLE side=CreateThread(0,0,hotspot::run,0,0,0);
+    HANDLE reader=CreateThread(0,0,rules::run,base,0,0);  // the radio's firewall, for the report: only read (rules.h)
     lever::say=watch::say=shared::tellScreen; shared::tellScreen(1,0);
     HANDLE eye=CreateThread(0,0,watch::run,0,0,0);
     unsigned stepSeen=0,triesSeen=0,hotSeen=0,doorSeen=0,opened=0,allSeen=0,waitSeen=0,waitAt=0,waitTold=0; bool openSeen=false,lineSeen=false; unsigned callSeen=0,listSeen=0,readyAt=0,setAt=0,switchTold=0,lostAt=0;
@@ -142,6 +144,7 @@ extern "C" int ihu_main(void) {
     shared::tellScreen(16,0);
     hotspot::over=1;
     if(side) { for(int i=0;i<80 && WaitForSingleObject(side,100);i++) b.beat=GetTickCount()-begun+1; CloseHandle(side); }
+    if(reader) { WaitForSingleObject(reader,3000); CloseHandle(reader); }
     shared::area->stop=1;                                 // the receiver has nobody to wait for now
     b.step=blue::best; b.error=blue::code;
     __atomic_store_n(&b.done,1u,__ATOMIC_RELEASE);
