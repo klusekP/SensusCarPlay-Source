@@ -14,6 +14,11 @@ using U=unsigned;
 enum : U { Online=0, Again=1, Wifi=2, Phone=3, Go=4 };    // what is waited for
 enum : U { Join=12000, Settle=5000, Short=2500, Late=12000, Blind=30000 };   // ms: from joining to go; the same when it is seen that it joined: the phone took the car's Wi-Fi as its first network a second later (logi71); without seeing it
 enum : U { Rounds=5 };
+// In a car with a slow SIM (3G) 2.0.11 did not connect once in three runs, each of two or three rounds: the source was switched 5 to 7 s after the phone
+// had joined the hotspot, and from the second round on the car was still offline from the round before. The one session of that car, with 2.0.10, had the
+// car online first and 26 s between joining and the switch. So here the car's own internet is waited for again, though not for ever, and a phone that
+// is seen to join gets more time to look before the source is switched.
+enum : U { Wait=25000, Look=15000 };                      // ms: for the car to be online; from joining to go, when it is seen that it joined
 static U now,since,saidAt,times,inAt,goAt,round; static bool self,left,quick;      // quick: the phone has been here
 static void begin() { now=Online; since=saidAt=times=inAt=goAt=0; self=left=false; }
 static void again() { ++round; begin(); quick=false; }          // from now on with more time to look
@@ -40,7 +45,8 @@ static U step(U t,bool waiting,int online,volatile U &again,U devices,bool line,
     if(!since) since=t|1;
     if(now==Online) {
         done=0;
-        ihu_log(L"[steps] the car is online: %d (-1: it does not tell), it is not waited for, round %u",online,round+1);
+        if(online!=1 && (int)(t-since)<(int)Wait) return 0;
+        ihu_log(L"[steps] the car is online: %d (-1: it does not tell), waited for %u ms, round %u",online,t-since,round+1);
         ++times; now=Again; left=false; again=1; return 50;
     }
     if(now==Again) {
@@ -59,7 +65,7 @@ static U step(U t,bool waiting,int online,volatile U &again,U devices,bool line,
         if(!devices) { left=true; inAt=0; } else if(left && !inAt) { inAt=t|1; ihu_log(L"[steps] a device has joined, after %u ms",t-saidAt); }
     }
     const U settle=quick ? Short : Settle;                 // the switch itself takes three seconds more
-    const bool in=!self ? (int)(t-saidAt)>(int)Join : inAt ? (int)(t-inAt)>(int)settle : (int)(t-saidAt)>(int)(left ? 2*Blind : Blind);      // seen to leave and not to come: twice as long
+    const bool in=!self ? (int)(t-saidAt)>(int)Join : inAt ? (int)(t-inAt)>(int)Look : (int)(t-saidAt)>(int)(left ? 2*Blind : Blind);      // seen to leave and not to come: twice as long
     if(line && in && (int)(t-toldAt)>(int)(self && devices ? settle : Join)) { now=Go; goAt=t|1; ihu_log(L"[steps] the phone had time to join"); }
     return 0;
 }
