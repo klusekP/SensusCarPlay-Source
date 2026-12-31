@@ -11,6 +11,7 @@ static unsigned begun;
 #include "traces.h"
 #include "lever.h"
 #include "steps.h"
+#include "questions.h"
 #include "watch.h"
 #include "names.h"
 #include "live.h"
@@ -38,7 +39,7 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 2.0.10-beta");
+    ihu_log(L"[bluetooth] SensusCarPlay 2.0.11-beta");
     static const wchar_t *const reports[]={L"bluetooth.txt",L"bluetooth-1.txt",L"bluetooth-2.txt",L"bluetooth-3.txt",L"bluetooth-4.txt",L"bluetooth-5.txt",L"bluetooth-6.txt",L"bluetooth-7.txt"};
     live::begin(base,reports,8,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
@@ -61,7 +62,7 @@ extern "C" int ihu_main(void) {
     lever::say=watch::say=shared::tellScreen; shared::tellScreen(1,0);
     HANDLE eye=CreateThread(0,0,watch::run,0,0,0);
     unsigned stepSeen=0,triesSeen=0,hotSeen=0,doorSeen=0,opened=0,allSeen=0,waitSeen=0,waitAt=0,waitTold=0; bool openSeen=false,lineSeen=false; unsigned callSeen=0,listSeen=0,readyAt=0,setAt=0,switchTold=0,lostAt=0;
-    unsigned lookAt=0,begunSeen=0,upSeen=0,told=0; HANDLE pull=0;
+    unsigned lookAt=0,begunSeen=0,upSeen=0,told=0; HANDLE pull=0,ear=0;
     blue::run([&]{ return b.stop!=0 || status.step==check::StepDone; },[&]{
         b.step=blue::best; b.error=blue::code; b.tries=blue::tries_; b.hotspot=hotspot::state(); b.devices=hotspot::devices; b.beat=GetTickCount()-begun+1;
         if(blue::best!=stepSeen) { stepSeen=blue::best; shared::tellScreen(2,stepSeen); }
@@ -90,15 +91,16 @@ extern "C" int ihu_main(void) {
         if(const unsigned news=steps::step(GetTickCount(),lever::waiting && !lever::go,hotspot::online,hotspot::again,hotspot::devices,blue::open_ && blue::told_,blue::toldAt,b.said)) shared::tellScreen(news,0);
         b.asks=lever::waiting && steps::now==steps::Wifi;
         if(lever::waiting && steps::now==steps::Go) { hotspot::confirmed=0; lever::go=1; }
-        lever::confirmed=hotspot::confirmed; lever::refusedAt=watch::refusedAt;
+        lever::confirmed=hotspot::confirmed; lever::bySim=hotspot::from==2; lever::refusedAt=watch::refusedAt;
         if(steps::failed(GetTickCount(),blue::startedAt,doorSeen!=0) && lever::state==lever::Set && !lever::direct) {
-            ihu_log(L"[steps] the phone has not come without the internet: once more, the slow way");
-            steps::begin(); steps::quick=false; net.ips=0; setAt=0; lostAt=0; lever::anew=true;
+            ihu_log(L"[steps] the phone has not come: once more, round %u",steps::round+2);
+            steps::again(); net.ips=0; setAt=0; lostAt=0; lever::anew=true;
         }
         const unsigned stage=steps::stage(lever::waiting,lever::direct || lever::state==lever::Not); const bool line=blue::open_ && blue::told_,late=!status.joined && steps::pair(GetTickCount(),stage,line);
         if(stage!=b.stage || line!=(b.line!=0) || late!=(b.pair!=0)) ihu_log(L"[screen] stage %u, the phone's line %u, pair it again: %u",stage,(unsigned)line,(unsigned)late);
         b.stage=stage; b.line=line; b.pair=late; b.calls=blue::known;
         if(made && !setAt) setAt=lookAt;
+        if(made && !ear) { ear=CreateThread(0,0,questions::run,0,0,0); }
         lever::opened=opened!=0;                          // from then on the module is told nothing more
         // The way closes when the driver takes another source for the car's internet, and CarPlay ends with it (logi63)
         if(open || !opened || !made || lever::direct) lostAt=0; else if(!lostAt) lostAt=lookAt; else if(lostAt!=1 && (int)(lookAt-lostAt)>2000) { lostAt=1; shared::tellScreen(45,0); }
@@ -131,6 +133,8 @@ extern "C" int ihu_main(void) {
         if(!net.name[0]) { memcpy(net.name,hotspot::name,sizeof net.name); memcpy(net.key,hotspot::key,sizeof net.key); }
         return true;
     },[&]{ return status.now ? 2 : shared::area->screen.phone ? 1 : 0; });
+    questions::over=true;
+    if(ear) { WaitForSingleObject(ear,2000); CloseHandle(ear); }
     lever::over=1;                                        // all is put back before anything else
     if(pull) { for(int i=0;i<350 && WaitForSingleObject(pull,100);i++) b.beat=GetTickCount()-begun+1; CloseHandle(pull); }
     // The hotspot goes off the air when the car takes its internet from the SIM again, says that it is on, and does not come back (logi72)

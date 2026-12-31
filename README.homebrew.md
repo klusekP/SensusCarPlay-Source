@@ -16,6 +16,12 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
 
+## 2.0.11-beta • Only the hotspot is needed
+
+- **Only the car's hotspot is needed to connect.** The app no longer waits for the car's internet, for no iPhone. If the iPhone does not come, the app turns the hotspot off and on and tries again by itself, up to five times.
+- **Music, directions, calls and Siri** without a cable go the same way through the car as with it.
+- **All that is new in 1.0.19-beta is here too**, with and without a cable: the settings for the driver display, the smoother picture on the centre screen, and the fixes for sound and reconnecting.
+
 ## 2.0.10-beta • Sound over Wi-Fi
 
 - **Music without a cable:** the iPhone sends music over Wi-Fi as AAC and gives the car no sound at all without it. The app can play it now, together with calls and Siri.
@@ -41,6 +47,18 @@ This is a workaround and may not help in every car. If it does not, please [open
 - **Wireless CarPlay** over Bluetooth and the car's Wi-Fi hotspot, experimental and off by default: turn on **Settings > General > Wireless CarPlay** and tap **Connect**. The screen shows how far it is and what to do. [Step by step, with pictures](docs/wireless.md).
 - Over Wi-Fi there is no sound from the car's loudspeakers yet. For CarPlay with sound use the cable, which works as in 1.0.18.
 - The [live CarPlay tile](docs/live-tile.md) and everything else from 1.0.18 is in it.
+## 1.0.19-beta • Your map on the driver display
+
+- **New settings for the driver display**, under **Settings > Driver display**. [All settings, with pictures](docs/driver-display.md).
+  - **Resolution:** 640 × 480, 720 × 540 or 800 × 600. A higher one makes the directions smaller and shows more of the map, in every navigation app.
+  - **Map zoom:** up to five steps closer or further away. Apple Maps and Google Maps follow it, Waze does not.
+  - **What is shown, and where:** the map with directions, the map only or the directions only; directions on the left, on the right or at the top; arrival time on or off. These are meant for Apple Maps, other apps may ignore them.
+  - The choices are kept and count from the next connection on. With nothing changed, the map looks as before.
+- **Smoother picture on the centre screen:** the graphics chip now reads the decoder's pictures directly instead of having them copied. If the radio does not support it, the app goes on as before.
+- **The live tile keeps its picture** while it changes between the tile and the whole screen.
+- **Start with the car** is no longer switched off by two short drives, and an update has to prove itself again.
+- **More reliable:** the app tries again when the car's sound output fails, a phone that stops answering does not block **Stop** any more, an old map goes away when its decoder has given up, and **Save to USB** does not freeze the screen.
+- Thanks to Egor Blinov ([escaton](https://github.com/escaton)) for the smoother picture and the live tile, and to Alec Meelan ([alecmeelan](https://github.com/alecmeelan)) for the code review and its fixes!
 
 ## 1.0.18-beta • CarPlay in the open tile
 

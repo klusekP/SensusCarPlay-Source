@@ -6,7 +6,7 @@ Since 2.0.8 the app also offers the iPhone the kinds of sound it wants over Wi-F
 
 ## Before the first time
 
-- The car needs its own internet (a SIM card) and its Wi-Fi hotspot.
+- Turn on the car's Wi-Fi hotspot. The car does not have to be online.
 - Pair the iPhone with the car over Bluetooth.
 - Keep Bluetooth and Wi-Fi on in the iPhone.
 
@@ -26,11 +26,11 @@ With **Start with the car** on as well, the app looks for your iPhone by itself 
 | | |
 |---|---|
 | <img src="wireless-start.png" width="300" alt="Connect wirelessly, with the button Connect"> | **1. Tap Connect.** No cable is needed. |
-| <img src="wireless-internet.png" width="300" alt="Waiting for the internet, with the list of five steps"> | **2. Wait for the internet.** The list shows how far it is. An iPhone that has connected before does not have to wait for this. For a new one the car has to be online first, which can take a minute after it is started. Then the app turns the car's hotspot off and on by itself. |
+| <img src="wireless-hotspot.png" width="300" alt="Preparing the hotspot, with the list of four steps"> | **2. Wait for the hotspot.** The list shows how far it is. The app turns the car's hotspot off and on by itself, and does so again if the iPhone does not come. |
 | <img src="wireless-iphone-wifi.png" width="300" alt="Restart the iPhone's Wi-Fi, with the button iPhone Wi-Fi is on again"> | **3. Only if the app asks for it:** turn Wi-Fi off in the iPhone's settings, wait 5 seconds and turn it on. Then tap **iPhone Wi-Fi is on again**. |
 | <img src="wireless-bluetooth.png" width="300" alt="Connect the iPhone, the step iPhone on Bluetooth is in progress"> | **4. Connect the iPhone over Bluetooth.** An iPhone that has connected before is called by the car, and there is nothing to do. The first time, or if nothing happens, open **Settings > Bluetooth** on the iPhone and tap the car. If it is connected already, disconnect it and tap it again. |
 | <img src="wireless-found.png" width="300" alt="iPhone found, the step iPhone on Wi-Fi is in progress"> | **5. Keep the iPhone unlocked.** It now changes over to Wi-Fi. |
-| <img src="wireless-connected.png" width="300" alt="Connected, all five steps are ready"> | **6. Connected.** CarPlay opens. To end it, turn Wi-Fi off in **Settings > Wi-Fi** on the iPhone, or switch the car off. The app then shows **Disconnect**; tap it, and the car gets its own internet back. |
+| <img src="wireless-connected.png" width="300" alt="Connected, all four steps are ready"> | **6. Connected.** CarPlay opens. To end it, turn Wi-Fi off in **Settings > Wi-Fi** on the iPhone, or switch the car off. The app then shows **Disconnect**; tap it, and the car gets its own internet back. |
 
 ## If the iPhone does not answer
 

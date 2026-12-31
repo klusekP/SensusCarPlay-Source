@@ -26,7 +26,7 @@ view.show()
 if not testing:
     sys.exit(app.exec())
 good = dict(running=2, ms=70000, step=6, problem=0, wall=1, shownToPhone=1, phone=1, asked=200, joined=2, paired=1, verified=1, chip=1, session=1, offers=1, live=1,
-            mainPictures=1234, mainWidth=748, mainHeight=856, mapPictures=456, mapWidth=640, mapHeight=480, exported=1, now=0, playing=0, mainError=0, mapDecoder=0, mapDrawn=450, mapDisplay=0, soundKind=1, sounded=99, saving=0)
+            mainPictures=1234, mainWidth=748, mainHeight=856, mapPictures=456, mapWidth=640, mapHeight=480, exported=1, now=0, playing=0, mainError=0, mapDecoder=0, mapDrawn=450, mapDisplay=0, soundKind=1, sounded=99, soundError=0)
 states = {
     'start': dict(),
     'plug': dict(running=1, ms=9000, step=2, wall=1, shownToPhone=1),
@@ -90,6 +90,22 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 calls.clear(); press('hudSwitch')
                 assert calls == ([] if state.get('running') == 1 else [17 if enabled else 16]), (name, calls)
             root.setProperty('hudGuidance', 0)
+            # The driver display: each choice tells its setting and number, and what goes with the directions only rests without them
+            press('tab2'); assert root.property('page') == 3 and find(root, 'mapEta').isVisible() and not find(root, 'switch').isVisible(); QTest.qWait(20)
+            words = find(root, 'mapWords'); assert words.mapToItem(root, QPointF(0, words.height())).y() <= 56+856-12, words.mapToItem(root, QPointF(0, words.height()))
+            if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map.png'))      # docs/driver-display-settings.png
+            calls.clear()
+            for setting, many in ((0, 3), (1, 4), (3, 3)):
+                for k in range(many):
+                    b = find(root, f'map{setting}{k}'); assert b.childItems()[0].property('paintedWidth') < b.width()-8, (setting, k); press(f'map{setting}{k}')
+            press('zoom0'); press('zoom1'); press('mapEta')
+            assert calls == [256, 257, 258, 272, 273, 274, 275, 304, 305, 306, 324, 326, 288], calls
+            for key, value in dict(mapView=1, mapSide=3, mapEta=0, mapSize=2, mapZoom=0).items(): root.setProperty(key, value)
+            QTest.qWait(20); calls.clear(); press('map12'); press('zoom0'); press('zoom1'); press('mapEta'); assert calls == [321, 289], calls
+            root.setProperty('mapView', 0); QTest.qWait(20)
+            if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map-chosen.png'))      # docs/driver-display-chosen.png
+            for key, value in dict(mapView=0, mapSide=0, mapEta=1, mapSize=0, mapZoom=10).items(): root.setProperty(key, value)
+            QTest.qWait(20); calls.clear(); press('zoom1'); assert not calls; root.setProperty('mapZoom', 5)
             press('tab1'); assert root.property('page') == 2; press('tab0'); assert root.property('page') == 1; press('tab1'); QTest.qWait(20)
             view.grabWindow().save(str(base/f'out/{name}-test.png')); calls.clear()
             press('button0'); press('button1')
@@ -184,8 +200,8 @@ root.setProperty('autoStart', 0); root.setProperty('running', 1); root.setProper
 for key, value in dict(running=0, joined=0, page=0).items(): root.setProperty(key, value)
 QTest.qWait(20); check_layout(); view.grabWindow().save(str(base/'out/air-0-idle.png')); calls.clear(); press('connect'); assert calls == [1]
 base_ = dict(running=1, step=2, blue=1, blueStep=2, stage=0, lineUp=0, pairAgain=0, joined=0, live=0, now=0, asksWifi=0, calls=0, waited=0, mainPictures=0, hotspot=0)
-shows = [('1-ready', {}, 0), ('1-hotspot', dict(hotspot=3), 0), ('2-internet', dict(stage=1), 0), ('2-long', dict(stage=1, waited=100), 0), ('3-hotspot', dict(stage=2), 1), ('3-wifi', dict(stage=3, asksWifi=1), 1), ('4-phone', dict(stage=4), 2), ('4-calls', dict(stage=4, calls=1), 2),
-         ('5-pair', dict(stage=4, pairAgain=1), 2), ('6-found', dict(stage=4, lineUp=1), 3), ('6-long', dict(stage=5, lineUp=1, waited=70), 3), ('7-joined', dict(stage=5, lineUp=1, joined=1), 4), ('8-on', dict(stage=5, lineUp=1, joined=1, now=1, live=1), 5), ('9-gone', dict(stage=5, joined=1, live=1), 4),
+shows = [('1-ready', {}, 0), ('1-hotspot', dict(hotspot=3), 0), ('2-begins', dict(stage=1), 0), ('3-hotspot', dict(stage=2), 0), ('3-wifi', dict(stage=3, asksWifi=1), 0), ('4-phone', dict(stage=4), 1), ('4-calls', dict(stage=4, calls=1), 1),
+         ('5-pair', dict(stage=4, pairAgain=1), 1), ('6-found', dict(stage=4, lineUp=1), 2), ('6-long', dict(stage=5, lineUp=1, waited=70), 2), ('7-joined', dict(stage=5, lineUp=1, joined=1), 3), ('8-on', dict(stage=5, lineUp=1, joined=1, now=1, live=1), 4), ('9-gone', dict(stage=5, joined=1, live=1), 3),
          ('end-nobody', dict(running=2, blue=2), None), ('end-failed', dict(running=2, blue=2, blueStep=9), None), ('end-good', dict(running=2, blue=2, blueStep=9, live=1, mainPictures=5), None), ('end-crash', dict(running=2, blue=3), None)]
 for name, change, at in shows:
     state = dict(base_, **change); late = state.pop('waited')

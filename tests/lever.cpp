@@ -2,6 +2,9 @@
 #include <ihu/ihu.h>
 #include "../src/lever.h"
 #include "../src/steps.h"
+#define TEST
+#include "../src/questions.h"
+#undef TEST
 #include <algorithm>
 #include <functional>
 static std::string said; static unsigned clock_; static std::function<void()> tick; static std::map<std::wstring,std::string> disk;
@@ -41,6 +44,8 @@ int main() {
     fresh(); table[0].by=net(192,168,1,1); go(9000); clean(); assert(lever::state==lever::Not && !asks);               // another kind of car
     fresh(); first="10.0.0.5"; go(9000); clean(); assert(lever::state==lever::Not && !asks);
     fresh(); { Row r=usual(); r.to=net(192,168,55,0); r.mask=net(255,255,255,240); table.push_back(r); } go(9000); assert(lever::state==lever::Not && !asks && table.size()==2);
+    // No SIM and no way to the internet, but the car's source is the SIM: only the hotspot is needed. At the end no route comes back
+    fresh(); table.clear(); lever::bySim=true; go(20000); clean(); assert(asks==2 && !lever::direct && by==std::vector<unsigned>{box}); lever::bySim=false;
     // The car has its internet over Bluetooth already, or none yet: its source is not touched and the module is told nothing
     blueToo=true;
     { Row pan=usual(); pan.by=net(172,20,10,1); pan.card=7; Row own=usual(); own.to=net(192,168,55,0); own.mask=net(255,255,255,240);
@@ -71,10 +76,10 @@ int main() {
       auto fresh=[&](int o) { steps::begin(); done=again=0; news.clear(); line=false; devices=1; online=o; waiting=true; };
       using V=std::vector<unsigned>;
       // The car switches its hotspot, and tells who is in it
-      steps::begin(); on(30000); assert(news.empty() && !steps::open()); waiting=true; on(60000); assert(news==V{47} && !steps::open() && !again);
-      online=1; on(500); assert(again==1 && news.back()==50 && !steps::open()); online=0; devices=0; again=2; on(9000); assert(steps::now==steps::Again && again==2); online=1;      // offline while it is off is no matter
+      steps::round=0; steps::begin(); on(30000); assert(news.empty() && !steps::open()); waiting=true; on(500); assert(again==1 && news==V{50} && !steps::open());      // offline, and not waited for
+      devices=0; again=2; on(9000); assert(steps::now==steps::Again && again==2);
       again=4; on(500); assert(news.back()==51 && steps::open()); line=true; toldAt=t; on(40000); assert(steps::now==steps::Phone); devices=1; on(4000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
-      online=0; on(9000); assert(steps::now==steps::Go && news==(V{47,50,51}));                          // the switch itself takes the car offline
+      online=0; on(9000); assert(steps::now==steps::Go && news==(V{50,51}));                          // the switch itself takes the car offline
       // It always says one device: half a minute. The phone connects only later: 5 s from then
       fresh(1); on(500); again=4; on(500); line=true; toldAt=t; on(29000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
       fresh(1); on(500); again=4; on(60000); assert(steps::now==steps::Phone); line=true; toldAt=t; on(4000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
@@ -83,18 +88,25 @@ int main() {
       fresh(1); on(500); again=2; devices=0; on(1000); again=3; devices=1; on(1000); again=4; on(60000); line=true; toldAt=t; on(4500); assert(steps::now==steps::Phone); on(1000); assert(steps::now==steps::Go);
       // An empty hotspot goes off and on too: it may be off the air (logi72)
       fresh(1); devices=0; on(500); assert(again==1);
-      // Offline again after it: once more, and then the driver
-      fresh(1); on(500); again=4; on(500); online=0; on(5000); assert(steps::now==steps::Online && news.back()==47); online=1; on(500); assert(again==1 && steps::now==steps::Again); again=4; on(500); online=0; on(500); online=1; on(500); assert(steps::now==steps::Wifi && news.back()==48);
+      // The car goes offline after it, or never says: no matter
+      for(int o:{0,-1}) { fresh(1); on(500); again=4; on(500); online=o; line=true; toldAt=t; on(32000); assert(steps::now==steps::Go && news==(V{50,51})); }
       // It does not go off: the driver, however long that takes. A button pressed too early does not count
       fresh(1); done=1; on(500); again=5; done=1; on(60000); assert(steps::now==steps::Wifi && steps::open() && news==(V{50,48})); done=1; line=true; toldAt=t; on(11000); assert(news.back()==49 && steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
       // For the driver, and when pairing anew is advised: only while the phone is waited for and has not come
       steps::begin(); assert(!steps::stage(false,false) && steps::stage(true,false)==1 && steps::stage(false,true)==4);
       steps::now=steps::Phone; assert(steps::stage(true,false)==4); steps::now=steps::Go; assert(steps::stage(false,false)==5);
       assert(!steps::pair(1000,4,false) && !steps::pair(45000,4,false) && steps::pair(47000,4,false) && !steps::pair(48000,4,true) && !steps::pair(49000,4,false) && !steps::pair(93000,4,false) && steps::pair(95000,4,false) && !steps::pair(96000,5,false));
-      // A phone that is known does not wait for the internet; when it does not come, that is seen once
+      // A phone that is known gets less time to look; when it does not come, that is seen, and each time after it gets more. Five times in all
       fresh(0); steps::quick=true; on(500); assert(again==1 && news==V{50}); devices=0; again=2; on(4000); again=4; on(500); assert(steps::open()); on(1000); devices=1; on(500); line=true; toldAt=t; on(2000); assert(steps::now==steps::Phone); on(1000); assert(steps::now==steps::Go && news==(V{50,51}));
-      assert(!steps::failed(t,0,false) && !steps::failed(t+11000,t,false) && steps::failed(t+13000,t,false) && !steps::failed(t+13000,t,true)); steps::quick=false; assert(!steps::failed(t+13000,t,false));
-      fresh(-1); on(19000); assert(steps::now==steps::Online); on(2000); assert(steps::now==steps::Again); }
+      assert(!steps::failed(t,0,false) && !steps::failed(t+13000,t-9000,false) && !steps::failed(t+11000,t,false) && steps::failed(t+13000,t,false) && !steps::failed(t+13000,t,true));      // told in the round before: that does not count
+      for(unsigned k=1;k<5;k++) { assert(steps::failed(t+13000,t,false)); steps::again(); assert(steps::round==k && !steps::quick && steps::now==steps::Online && !steps::failed(t+90000,t,false)); again=0; line=true; devices=1; on(500); assert(again==1); devices=0; again=2; on(4000); again=4; on(1000); devices=1; on(500); on(4000); assert(steps::now==steps::Phone); on(1500); assert(steps::now==steps::Go); }
+      assert(!steps::failed(t+90000,t,false)); steps::round=0; }
     for(const char *s:{"10.77","192.168"}) assert(said.find(s)==said.npos);
+    // src/questions.h: what is for somebody else, each once, and Apple's test page
+    { auto ask=[](unsigned a,unsigned b,unsigned c,unsigned d,int kind,int port,const char *more="",unsigned size=0) { std::string p(28,'\0'); p[0]=0x45; p[9]=(char)kind; p[16]=(char)a; p[17]=(char)b; p[18]=(char)c; p[19]=(char)d; p[22]=(char)(port>>8); p[23]=(char)port; p.append(more,size); return questions::take((const unsigned char*)p.data(),(unsigned)p.size()); };
+      const char name[]="1234567890ab\7captive\5apple\3com\0";
+      assert(ask(9,9,9,9,17,53) && !ask(9,9,9,9,17,53) && ask(9,9,9,9,17,53,name,31) && questions::seen[questions::n-1].apple && !ask(9,9,9,9,17,53,name,31) && ask(17,1,1,1,6,443) && questions::n==3 && questions::names==4 && questions::packets==5);
+      assert(!ask(198,18,48,3,17,53) && !ask(10,77,55,1,6,52100) && !ask(224,0,0,251,17,5353) && !ask(255,255,255,255,17,67) && questions::packets==5 && !questions::take((const unsigned char*)"E",1));
+      for(int i=0;i<20;i++) ask(17,1,1,2,6,1000+i); assert(questions::n==questions::Most); }
     puts("OK");
 }

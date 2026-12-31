@@ -25,6 +25,7 @@ static char name[34],key[66];
 static volatile U known,asking,over,devices,band;
 static volatile U confirmed;                              // 0x30f: the module has told since this was cleared that the car's internet comes over Bluetooth (3)
 static volatile int online=-1;                            // 0x30a: 1 the car has internet, 0 not, -1 not known
+static volatile U from;                                   // 0x30f: where the car's internet comes from, 2 its SIM, 3 the phone, 0 not known
 static volatile bool keep;                                // it is asked for again and again
 static volatile U again;                                  // switched off and on for steps.h: 1 to be done, 2 told to go off, 3 told to go on, 4 on again, 5 it did not go off
 static U offAt,value=2;                                   // value: what the car's Wi-Fi is told, 2 a hotspot, 0 nothing. The switch on the car's own page sends the same (WLAN.exe, 0x32fe0)
@@ -102,7 +103,7 @@ static void answered(const u8 *m,U n) {
         U v[4]={};
         if(size<=16 && size<=n-34) memcpy(v,m+34,size);
         if(command==0x30a) { static int before=-2; const int is=good && size>=4 ? (v[0] ? 1 : 0) : -1; if(is>=0) online=is; if(is==before) continue; before=is; }
-        if(command==0x30f && good && size>=4) confirmed=v[0]==3;
+        if(command==0x30f && good && size>=4) { confirmed=v[0]==3; from=v[0]; }
         ihu_log(L"[hotspot] %x says: result %d, kind %x, %u bytes: %x %x %x %x",command,(int)word(m+10),word(m+26),size,v[0],v[1],v[2],v[3]);
     }
 }

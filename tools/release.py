@@ -2,7 +2,7 @@
 """The release of this version for Homebrew (klusekP/SensusCarPlay). GitHub runs it; it changes nothing on GitHub by itself.
 
   release.py check                         the version is the same everywhere and README.homebrew.md has English notes for it
-  release.py new <homebrew>                prints new=true when app.conf is newer than what that folder has, and the version
+  release.py new <homebrew> <tag>          stops unless the tag is v and the version, and app.conf is newer than what that folder has; prints the version
   release.py make <homebrew> <package> <repo-tool.py>
                                            puts package, notes and a copy of the source into that folder
 
@@ -18,8 +18,8 @@ root = Path(__file__).resolve().parent.parent
 APP = '0x000000E9'
 NOTES = 'README.homebrew.md'
 # What the notes link to, for the same place in the other repository
-DOCS = ['docs/live-tile.md', 'docs/live-tile-setting.png', 'docs/live-tile-title.png', 'docs/wireless.md'] + [f'docs/wireless-{n}.png' for n in
-        ('setting', 'start', 'internet', 'iphone-wifi', 'bluetooth', 'pair-again', 'found', 'connected')]
+DOCS = ['docs/live-tile.md', 'docs/live-tile-setting.png', 'docs/live-tile-title.png', 'docs/driver-display.md', 'docs/driver-display-settings.png', 'docs/driver-display-chosen.png', 'docs/wireless.md'] + [f'docs/wireless-{n}.png' for n in
+        ('setting', 'start', 'hotspot', 'iphone-wifi', 'bluetooth', 'pair-again', 'found', 'connected')]
 # What the copy of the source consists of
 FOLDERS = ['src', 'hud', 'qml', 'tests', 'third_party', 'host', 'tools', 'ihu']
 FILES = ['build.py', 'icon.py', 'preview.py', 'app.conf', 'LICENSE', 'LICENSE-host.txt', 'LICENSE-sdk.txt', 'NOTICE.txt']
@@ -94,9 +94,13 @@ if __name__ == '__main__':
     what, args = (sys.argv[1:2] or [''])[0], [Path(a).resolve() for a in sys.argv[2:]]
     if what == 'check' and not args:
         check()
-    elif what == 'new' and len(args) == 1:
+    elif what == 'new' and len(args) == 2:
         code, name = version()
-        print(f'new={str(code > published(args[0])).lower()}\nversion={name}\ntitle={name}: {title(name)}')
+        if sys.argv[3] != f'v{name}':
+            sys.exit(f'The tag is {sys.argv[3]}, but app.conf says {name}: it has to be v{name}')
+        if code <= published(args[0]):
+            sys.exit(f'{name} (Version {code}) is not newer than what Homebrew has: raise both in app.conf')
+        print(f'version={name}\ntitle={name}: {title(name)}')
     elif what == 'make' and len(args) == 3:
         make(*args)
     else:

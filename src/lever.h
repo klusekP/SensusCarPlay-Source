@@ -27,6 +27,7 @@ enum : U { Idle=0, Working=1, Set=2, Not=3 };
 struct Row { U to,mask,policy,by,card,type,from,age,as,cost[5]; };       // MIB_IPFORWARDROW
 static volatile U confirmed;                                     // the module has told that the internet comes over Bluetooth now (hotspot.h)
 static volatile bool anew;                                      // all is to be put back and made once more (steps.h, failed)
+static volatile bool bySim;                                     // the car says that its internet is to come from its SIM (hotspot.h), also when there is none
 static volatile U refusedAt;                                    // when the module last said no to a source (watch.h)
 static volatile bool moved;                                     // the source was switched, and the hotspot goes off the air when it is put back
 enum : U { Retry=8000, Soon=2500, Retries=3 };                              // ms: after which the module is told once more
@@ -38,7 +39,7 @@ static struct {
 static void (*say)(U,U);                                  // for the screen
 static void show(U what,U more=0) { if(say) say(what,more); }
 static U context,card_; static volatile bool direct,waiting;       // card_: the car's inner network. direct: the car has its internet over Bluetooth, or is to get it there: its source is left alone
-static Row row; static bool routed,switched,claimed;
+static Row row; static bool routed,switched,claimed,had;            // had: there was a way to the internet before
 static bool library() {
     HANDLE d=LoadLibraryW(L"iphlpapi.dll");
     const struct { void *to; const wchar_t *name; } all[]={{&api.add,L"CreateIpForwardEntry"},{&api.drop,L"DeleteIpForwardEntry"},{&api.address,L"AddIPAddress"},{&api.unaddress,L"DeleteIPAddress"},
@@ -114,6 +115,12 @@ static void undo(const wchar_t *base) {
     if(!switched) return;
     // The radio says yes at once and does it later. It is back when the default route is there; until then the mark stays.
     show(13);
+    if(!had) {                                            // no route will come back
+        const int e=source::giveBack(base,true);
+        ihu_log(L"[lever] the car's internet is to go back to the SIM, which had none: %d (0 is good)",e); show(14,(U)!e);
+        if(!e) { switched=false; Sleep(1500); }
+        return;
+    }
     for(int i=0;i<3 && switched;i++) {
         const U t=GetTickCount(); Row r; bool there;
         ihu_log(L"[lever] the car's internet is to go back to the SIM: %d (0 is good)",source::giveBack(base,false));
@@ -132,7 +139,9 @@ static bool address(const Row &way) {
 static bool make(const wchar_t *base,Row &way) {
     bool there,out=routes(way,there);
     for(int i=0;i<100 && !out && !over;i++) { Sleep(100); out=routes(way,there); }      // just after the start of the car the SIM is not there yet
-    card_=0; inside(0,false);
+    card_=0; inside(0,false); had=out;
+    // No SIM, or no net for it: only the hotspot is needed, and the module is asked just the same
+    if(card_ && !out && bySim) { way=Row{}; way.card=card_; way.by=traces::turned(Box); way.cost[0]=21; out=true; }
     if(card_ && (!out || way.card!=card_)) {
         direct=true;
         ihu_log(L"[lever] the car does not use its SIM; a way to the internet: %u, a route to the hotspot of its own: %u",(U)out,(U)there);
@@ -143,7 +152,7 @@ static bool make(const wchar_t *base,Row &way) {
     if(!out) { ihu_log(L"[lever] no default route: nothing is changed"); return false; }
     if(!places::inner(traces::turned(way.by)) || !inside(way.card,false)) { ihu_log(L"[lever] the way out is not by the car's inner network: nothing is changed"); return false; }
     if(there) { ihu_log(L"[lever] there is a route to the hotspot already: nothing is changed"); return false; }
-    ihu_log(L"[lever] the car has its internet from the SIM, the phone is waited for");
+    ihu_log(L"[lever] the car's internet is set to the SIM, a way to it: %u; the phone is waited for",(U)had);
     waiting=true;
     while(!over && !go) Sleep(100);
     waiting=false;
