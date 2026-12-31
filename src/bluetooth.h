@@ -226,6 +226,10 @@ static void message(const u8 *b,U n) {
     } else if(id==0xaa04) { link.dead=true; ihu_log(L"[bluetooth] the phone does not trust the proof"); }
     else if(id==0xaa05) { link.trusted=true; reach(Trusted); }
     else if(id==0x4e0d) { while(p.next()) if(p.size==1) ihu_log(L"[bluetooth]   CarPlay without a cable: %u (1: the phone can)",p.at[0]); }
+    // The phone says by which addresses it is known, its Bluetooth one among them, as text. It did so in a car right after the proof, and never
+    // came to offer CarPlay (4300) in that run, so it was not remembered and the car could not call it the next time. What is not an address of
+    // 17 letters is left alone, and learn() takes only one that the radio itself has for this phone.
+    else if(link.known && link.trusted && id==0x4e0e) { while(p.next()) if(p.size==17 || p.size==18) learn(p.at,p.size); }
     else if(link.known && link.trusted && id==0x5702) { asksWifi=true; reach(Wanted); }
     else if(link.known && link.trusted && id==0x4300) {
         while(p.next()) {

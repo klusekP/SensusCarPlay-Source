@@ -60,8 +60,10 @@ static void answer(const Bytes &b) {
     const unsigned id=b[4]<<8|b[5]; got.push_back(id);
     if(id==0x1d01) { assert(has(b,17) && has(b,0) && has(b,13)); if(refuse) { assert(has(b,24)==(std::count(got.begin(),got.end(),0x1d01u)==1)); --refuse; say(0x1d03,{0,4,0,24}); return; } say(0x1d02); say(0xaa00); }
     if(id==0xaa01) { assert(b.size()==6+4+908 && b[10]==0x30); Bytes q={0,24,0,0}; for(int i=0;i<20;i++) q.push_back((unsigned char)(i+1)); say(0xaa02,q); }
-    if(id==0xaa03) { assert(b.size()==6+4+128 && b[10]==0x77 && asked.size()==20 && asked[19]==20); say(0xaa05); if(story!=3) { say(0x5702); say(0x4e0d,{0,5,0,0,1}); } }
-    if(id==0x5703) { wifiText=b; channels.push_back(b.back()); if(story!=6 && channels.size()==1) { Bytes a={0,31,0,1,0,5,0,0,1,0,22,0,1}; for(char c:std::string(tells)) a.push_back((unsigned char)c); a.push_back(0); say(0x4300,a); } }
+    if(id==0xaa03) { assert(b.size()==6+4+128 && b[10]==0x77 && asked.size()==20 && asked[19]==20); say(0xaa05); if(story!=3) { say(0x5702); say(0x4e0d,{0,5,0,0,1}); }
+        // As a phone did in a car: its Bluetooth address and the number it has on the cable, 57 bytes in all, and no offer of CarPlay after that
+        if(story==9) { Bytes a={0,22,0,0}; for(char c:std::string(tells)) a.push_back((unsigned char)c); a.push_back(0); a.insert(a.end(),{0,29,0,1}); for(int i=0;i<24;i++) a.push_back((unsigned char)("0123456789ABCDEF"[i%16])); a.push_back(0); assert(a.size()==51); say(0x4e0e,a); } }
+    if(id==0x5703) { wifiText=b; channels.push_back(b.back()); if(story!=6 && story!=9 && channels.size()==1) { Bytes a={0,31,0,1,0,5,0,0,1,0,22,0,1}; for(char c:std::string(tells)) a.push_back((unsigned char)c); a.push_back(0); say(0x4300,a); } }
     if(id==0x4301) { startText=b; ++starts; }
 }
 static void phone() {
@@ -115,6 +117,9 @@ int main() {
     keep=[](const u8 *a) { assert(a[0]==(turnedBy?6:1) && a[5]==(turnedBy?1:6)); ++kept; }; risky=[](bool b) { risks.push_back(b); };
     known=false; called.clear(); go(2); assert(called.empty() && risks.empty());
     tells="01:02:03:04:05:07"; go(1); assert(!known && !kept); tells="01:02:03:04:05:0"; go(1); assert(!known); tells="01:02:03:04:05:06"; turnedBy=true; go(1); assert(known && kept==1 && whose[0]==6 && said.find("at 2b, from the end")!=said.npos); known=false; kept=0; turnedBy=false; go(1); assert(known && kept==1 && !memcmp(whose,Mac,6)); go(1); assert(kept==1 && called.empty());
+    // The same from the message with the phone's addresses, when it never offers CarPlay; a wrong address there is not taken either
+    known=false; kept=0; go(9); assert(best==Started && known && kept==1 && !memcmp(whose,Mac,6) && said.find("an address of")==said.npos);
+    known=false; kept=0; tells="01:02:03:04:05:07"; go(9); assert(!known && !kept); tells="01:02:03:04:05:06"; go(9); assert(known && kept==1); go(9); assert(kept==1);
     // All goes on over the line of the call. The first one is not answered and closed, or refused at once: then the next comes sooner
     hung=0; chan=0; t=go(7); assert(best==Started && called==(std::vector<unsigned>{0x44,0x44}) && hung==1 && starts==1 && holds(wifiText,"My Car") && risks==(std::vector<int>{1,0,0}));
     called.clear(); hung=0; chan=0; t=go(8); assert(best==Started && called.size()==2 && !hung);
