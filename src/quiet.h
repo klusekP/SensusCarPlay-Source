@@ -9,9 +9,9 @@
 namespace quiet {
 enum : unsigned { Code=0x1e000, Bytes=0x1a000, Sum=0x4971fd1f, Switch=0xd03f9, Audio=0xd03a4, Face=0xd087c };     // it is always loaded at 0x10000
 // Addresses are selected only after the running DiPO code has been checked.
-struct Addresses { unsigned sw, audio, face, noPhone, begun; };
-static const Addresses original={Switch,Audio,Face,0xc2ad8,0xd0394};
-static const Addresses version0f5d5c05={0xd03e9,0xd0394,0xd086c,0xc2ac8,0xd0384};
+struct Addresses { unsigned sw, audio, face, noPhone, begun, titleManager; };
+static const Addresses original={Switch,Audio,Face,0xc2ad8,0xd0394,0xd0574};
+static const Addresses version0f5d5c05={0xd03e9,0xd0394,0xd086c,0xc2ac8,0xd0384,0xd0564};
 static Addresses addresses=original;
 static BOOL (*readOf)(HANDLE,const void*,void*,DWORD,DWORD*);
 static BOOL (*writeOf)(HANDLE,void*,const void*,DWORD,DWORD*);

@@ -10,7 +10,7 @@
 // Only in the very DiPO.exe that quiet.h knows, in memory only, and never while it has a session of its own. The way was found
 // by looking at how these programs behave; the code is our own. No title is in the report.
 namespace title {
-enum : unsigned { Manager=0xd0574, Places=5, First=0x2c, Size=0x30, Place=0x3c, Music=1,        // of a place: +4 what it holds
+enum : unsigned { Places=5, First=0x2c, Size=0x30, Place=0x3c, Music=1,        // of a place: +4 what it holds
     Begun=8, State=0x18, Picture=0x1d, Plays=0x20, Ours=0x2d,        // of the manager: its part has begun; the picture 0 none, 1 on its way, 2 there; whose it was; the two for muting
     Settle=600, Late=4000,                               // ms: until a new title's picture is asked for; how long a title waits for it
     Wait=1000, Again=15000, Most=3 };                    // ms after the session began; until it is asked again; how often
@@ -70,7 +70,7 @@ static void keep(unsigned place,bool picture) {
 static void unmark() {
     unsigned manager=0,face=0,m[3]; unsigned char own=1; const unsigned none=0;
     if(!quiet::program) return;
-    if(!read(Manager,&manager,4) || manager&3 || !read(manager,m,sizeof m) || !read(quiet::Face,&face,4) || face&3 || m[1]!=face || !read(face+quiet::Own,&own,1)) return;
+    if(!read(quiet::addresses.titleManager,&manager,4) || manager&3 || !read(manager,m,sizeof m) || !read(quiet::addresses.face,&face,4) || face&3 || m[1]!=face || !read(face+quiet::Own,&own,1)) return;
     if(!own && m[2]==1 && !put(manager+Begun,&none,4)) return;
     marked=false;
 }
@@ -83,7 +83,7 @@ static void step() {
     const unsigned t=GetTickCount();
     if(!since) since=t|1;
     unsigned manager=0,face=0,m[12],place=0,holds=0; unsigned char own=1;
-    if(!read(Manager,&manager,4) || manager&3 || !read(manager,m,sizeof m) || !read(quiet::Face,&face,4) || face&3 || !read(face+quiet::Own,&own,1) || !read(face+Place,&place,4)) return;
+    if(!read(quiet::addresses.titleManager,&manager,4) || manager&3 || !read(manager,m,sizeof m) || !read(quiet::addresses.face,&face,4) || face&3 || !read(face+quiet::Own,&own,1) || !read(face+Place,&place,4)) return;
     // The manager knows its face, and its number is one of the places: else it is not what we think
     const unsigned now=m[3];
     if(m[1]!=face || m[0]&3 || now>=Places || place>=Places) { if(!said) { said=true; ihu_log(L"[title] not as we know it: %u, place %u and %u",(unsigned)(m[1]==face),now,place); } return; }
