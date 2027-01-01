@@ -86,13 +86,14 @@ static unsigned openWall() {
     unsigned e=wall::open();
     if(e) return e;
     auto add=[&](const wall::Guid &layer,unsigned protocol,bool local,unsigned first,unsigned count,bool allow) { const unsigned now=wall::rule(layer,protocol,local,first,count,allow); if(!e) e=now; };
-    const unsigned first=session::port[0];
+    const unsigned first=session::port[0];               // without a cable one more behind the last door: way.h
     const wall::Guid &in=sock::four ? wall::In4 : wall::In6,&out=sock::four ? wall::Out4 : wall::Out6;
     add(in,6,true,first,session::Clock,true);
-    add(in,17,true,first+session::Clock,session::Doors-session::Clock,true);
-    add(out,17,true,first+session::Clock,session::Doors-session::Clock,true);
+    add(in,17,true,first+session::Clock,session::Doors-session::Clock+sock::four,true);
+    add(out,17,true,first+session::Clock,session::Doors-session::Clock+sock::four,true);
     add(out,6,true,finder::FirstPort,finder::Ports,true);
-    if(sock::four) { add(in,17,true,call::Port,1,true); add(out,17,true,call::Port,1,true); add(out,1,true,8,1,true); }        // the last: echoes
+    if(sock::four) { add(in,17,true,call::Port,1,true); add(out,17,true,call::Port,1,true); add(out,1,true,8,1,true);
+        add(in,17,true,53,1,true); add(out,17,true,53,1,true); add(in,6,true,80,1,true); }      // questions.h, in the other program: what a phone asks when it looks for the internet        // the last: echoes
     wall::lets=!e;
     if(!wall::lets) return e;                             // or we would only shut ourselves out
     add(wall::In6,6,true,7000,1,false);
@@ -130,22 +131,22 @@ static int mend() {
 }
 static int work(bool byRadio) {
     static wchar_t file[320];
-    touchStack(10);
+    touchStack(16);                                       // Opus alone takes some 20 KB (speech.h)
     HANDLE only=alone();
     if(!only) return 1;
     ihu_log_end();
     path(file,base,L"odbiornik.txt");
-    // The reports of the last three runs stay, or the next start would wipe out what went wrong.
-    { static const wchar_t *const names[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt"}; static wchar_t from[320],to[320];
+    // The reports of the last seven runs stay, or the next start would wipe out what went wrong.
+    { static const wchar_t *const names[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt",L"odbiornik-4.txt",L"odbiornik-5.txt",L"odbiornik-6.txt",L"odbiornik-7.txt"}; static wchar_t from[320],to[320];
       auto move=(BOOL(*)(const wchar_t*,const wchar_t*))GetProcAddressW(LoadLibraryW(L"coredll.dll"),L"MoveFileW");
-      path(to,base,names[3]); DeleteFileW(to);
-      for(int i=2;i>=0;i--) { path(from,base,names[i]); path(to,base,names[i+1]); if(move) move(from,to); }
+      path(to,base,names[7]); DeleteFileW(to);
+      for(int i=6;i>=0;i--) { path(from,base,names[i]); path(to,base,names[i+1]); if(move) move(from,to); }
       DeleteFileW(file); }
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[receiver] SensusCarPlay 1.0.21-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
-    static const wchar_t *const reports[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt"};
-    live::begin(base,reports,4,0);
+    ihu_log(L"[receiver] SensusCarPlay 2.0.21-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
+    static const wchar_t *const reports[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt",L"odbiornik-4.txt",L"odbiornik-5.txt",L"odbiornik-6.txt",L"odbiornik-7.txt"};
+    live::begin(base,reports,8,0);
     source::repair(base);                                 // a wireless test cut short may have left the car's internet switched; put it back
     if(byRadio) ihu_log(L"[service] %u words, %s; its window was seen to open before: %u",(unsigned)service::argc,service::state==1 ? L"reported to the radio" : service::state ? L"NOT reported" : L"the radio's Qt does not come back",(unsigned)boot::proof);
     const bool old=boot::update();
@@ -164,7 +165,7 @@ static int work(bool byRadio) {
         if(!open) status.problem=3;
     }
     plane::begin(base);
-    release::begin(base);
+    release::begin(base); release::air=sock::four;
     fourth::begin(base); reopen::opens=fourth::opened; reopen::reload=fourth::reload; present::fourthTile=fourth::step; present::mediaTile=&fourth::media; present::ourNumber=&fourth::mine; present::list=[](bool here,unsigned window,bool seen) { field::step(); choice::step(here,window,seen); }; wheel::also=choice::listen; choice::begin(base); title::begin(base); quiet::also=title::step;
     HANDLE thread[4]={};
     if(!status.problem) {
@@ -204,7 +205,7 @@ static int work(bool byRadio) {
             present::wanted=status.now; present::source=(quiet::source&255)==route::CarPlay; present::music=shared::area->sound[0].on && shared::area->sound[0].kind==1;
             // The phone has come, and not only after a short break: with "Start with the car" the app is opened, if it is not.
             if(status.now) { if((!nowAt || t-nowAt>10000) && boot::wanted(base)) reopen::arrived=1; nowAt=t|1; }
-            if(session::letGo) { session::letGo=0; release::asked=1; }
+            if(session::letGo) { session::letGo=0; release::asked=GetTickCount()|1; }
             if(session::carWanted) { session::carWanted=0; home::asked=1; }
             shared::area->source=quiet::source;
             // The decoder has given up: the phone is still heard, but its last map would stay in front of the driver
@@ -215,13 +216,14 @@ static int work(bool byRadio) {
             shared::area->status=status;
         }
         if(!leave) ihu_log(L"[receiver] stopped by the app");
-        finder::stop=call::stop=over=1; route::over=1; quiet::shown=0; wheel::over=present::over=1;
+        finder::stop=call::stop=over=1; route::over=1; quiet::shown=0; present::over=1;
         session::finish();
         if(!dim::finished) dim::finished=1;
         // The radio gets its source back while quiet.h still tells which one plays.
         if(way) { for(unsigned t=GetTickCount();GetTickCount()-t<4000 && WaitForSingleObject(way,50);) shared::area->source=quiet::source; CloseHandle(way); }
+        if(told) { if(WaitForSingleObject(told,release::air ? 9000 : 3000)) ihu_log(L"[present] the radio does not answer"); CloseHandle(told); }
+        wheel::over=1;                                    // it hears that the car's Bluetooth is back (release.h)
         if(listen) { WaitForSingleObject(listen,1000); CloseHandle(listen); }
-        if(told) { if(WaitForSingleObject(told,3000)) ihu_log(L"[present] the radio does not answer"); CloseHandle(told); }
         // While quiet.h still has the radio's functions open
         under::over=1;
         if(below) { if(WaitForSingleObject(below,5000)) ihu_log(L"[under] it does not end"); CloseHandle(below); }
@@ -247,7 +249,18 @@ static wchar_t app[260];
 static bool may; static volatile unsigned worked;
 static DWORD serve(void*) {
     for(int i=0;i<100 && !service::state;i++) Sleep(100);
-    if(may) work(true);
+    // Without a cable the other program is needed as well, as when the driver taps Connect (main.cpp). It waits for this one
+    if(may && boot::there(boot::in(base,L"wireless"))) {
+        static wchar_t path[320];
+        if(!shared::open()) ihu_log(L"[service] no memory to share");
+        else if(shared::area->blue.beat && !shared::area->blue.done) ihu_log(L"[service] the app connects already");
+        else {
+            memset(&shared::area->blue,0,sizeof shared::area->blue); memset(&shared::area->air,0,sizeof shared::area->air); memset(&shared::area->screen,0,sizeof shared::area->screen);
+            shared::area->status=Status{}; shared::area->air.on=1;
+            wsprintfW(path,L"%sSensusCarPlayBluetooth.exe",app);
+            if(ihu_spawn(path,0)) work(true); else ihu_log(L"[service] CarPlay without a cable did not start, error %u",GetLastError());
+        }
+    } else if(may) work(true);
     ihu_log_end();                                        // the next receiver puts the report aside
     worked=1;
     return 0;

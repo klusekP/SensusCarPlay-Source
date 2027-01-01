@@ -11,6 +11,11 @@ var DisableAutoStart = 8;
 var MediaOutput = 9;
 var LegacyOutput = 10;
 
+// Without a cable
+var PhoneWifiOn = 11;
+var EnableWireless = 12;
+var DisableWireless = 13;
+
 var EnableLiveTile = 14;
 var DisableLiveTile = 15;
 

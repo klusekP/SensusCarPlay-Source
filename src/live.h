@@ -4,7 +4,7 @@
 // a stick that is slow, full or pulled out holds up nothing but this thread.
 namespace live {
 using U=unsigned;
-enum { Most=4, Pause=2000 };
+enum { Most=8, Pause=2000 };
 static struct { const wchar_t *name; U done; } item[Most];
 static U items,refused;                                   // refused: \UH0, \UH1 ... that take no files, one bit each
 static const wchar_t *home;                               // our folder in the radio

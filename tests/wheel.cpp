@@ -1,7 +1,7 @@
 // src/wheel.h and src/present.h against a pretended radio, which calls its own CarPlay as the real one does.
 #include <ihu/ihu.h>
 namespace quiet { static volatile int wanted,named; static volatile unsigned turn,titles,source; static volatile bool calm,silent; }
-namespace shared { static struct { unsigned window,opened,reloaded,seen,wantFull,letting; } room_, *area=&room_; static std::vector<unsigned> pressed; static void press(unsigned v) { pressed.push_back(v); } static std::vector<unsigned> spoken; static void speak(unsigned v) { spoken.push_back(v); } }
+namespace shared { static struct { unsigned window,opened,reloaded,seen,wantFull,bluetooth,letting; } room_, *area=&room_; static std::vector<unsigned> pressed; static void press(unsigned v) { pressed.push_back(v); } static std::vector<unsigned> spoken; static void speak(unsigned v) { spoken.push_back(v); } }
 #include "../src/wheel.h"
 #include "../src/present.h"
 static unsigned events[0x40010]; static int locks,rings; static bool free_=true,events_;
@@ -123,5 +123,9 @@ int main() {
       assert(said.find("requestBTDeactive")<said.find("requestBTActive")); }
     // The lock is not to be had, or it is full: left alone
     free_=false; rings=0; tiles::step(true,true,true); assert(!rings && !events[2]); free_=true; events[2]=0x40000-8; tiles::play(tiles::Pauses); assert(!rings && events[2]==0x40000-8); events[2]=0;
+    // Without a cable: let go of only after a while, asked for again until it is back, and the mark stays until then
+    { using namespace release; air=true; asked=clock_|1; step(true); clock_+=60000; step(true); assert(!gone && !asked && !file_ && !shared::area->letting && hear()=="" && returned()); air=false; asked=clock_|1; step(true); assert(gone && file_ && hear()=="tBT "); air=true; back(); assert(!gone && file_ && !returned() && !hear().empty()); clock_+=Again+1; assert(!returned() && file_ && !hear().empty()); clock_+=100; assert(!returned() && hear()=="");
+      q[4]=11|7<<16; ask(11,{}); assert(shared::area->bluetooth && returned() && !file_); hear();
+      air=false; asked=clock_|1; step(true); air=true; back(); for(unsigned i=0;i<Times;i++) { clock_+=Again+1; assert(returned()==(i==Times-1)); } assert(!file_ && returned()); hear(); air=false; }
     has=false; present::over=0; present::wanted=1; tick=0; assert(present::run(0)==1); puts(said.c_str()); puts("OK");
 }

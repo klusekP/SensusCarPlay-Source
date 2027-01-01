@@ -31,6 +31,7 @@ static Address any() { Address a={}; a.b[0]=four?AF_INET:AF_INET6; return a; }
 static void close(S s) { if(s!=None) ::close((int)s); }
 static bool bind(S s,const Address &a) { int one=1; ::setsockopt((int)s,SOL_SOCKET,SO_REUSEADDR,&one,4); return !::bind((int)s,(const sockaddr*)a.b,size()); }
 static bool listen(S s) { return !::listen((int)s,4); }
+static Address local(S s) { Address a={}; socklen_t n=28; if(::getsockname((int)s,(sockaddr*)a.b,&n)) a=Address{}; return a; }     // our end of a line
 static S accept(S s,Address &a) { socklen_t n=28; return ::accept((int)s,(sockaddr*)a.b,&n); }
 static int receive(S s,void *to,unsigned n) { return (int)::recv((int)s,to,n,0); }
 static int put(S s,const void *p,unsigned n) { return (int)::send((int)s,p,n,0); }
@@ -68,6 +69,7 @@ static struct {
     int (*option)(unsigned,int,int,const void*,int);
     int (*error)();
     int (*state)(unsigned,int,int,void*,int*);
+    int (*name)(unsigned,void*,int*);
 } api;
 static int fault() { return api.error ? api.error() : 0; }
 static bool start() {
@@ -79,6 +81,7 @@ static bool start() {
         {(void**)&api.from,L"recvfrom"},{(void**)&api.to,L"sendto"},{(void**)&api.close,L"closesocket"},{(void**)&api.select,L"select"},
         {(void**)&api.control,L"ioctlsocket"},{(void**)&api.option,L"setsockopt"},{(void**)&api.error,L"WSAGetLastError"},{(void**)&api.state,L"getsockopt"}};
     for(auto &f:want) if(!w || !(*f.to=GetProcAddressW(w,f.name))) { ihu_log(L"[net] ws2.dll has no %s",f.name); return false; }
+    if(four) *(void**)&api.name=(void*)GetProcAddressW(w,L"getsockname");      // way.h does without it if need be
     const int e=api.startup(0x0202,data);
     if(e) ihu_log(L"[net] sockets: %d",e);
     return !e;
@@ -88,6 +91,7 @@ static Address any() { Address a={}; a.b[0]=four?2:23; return a; }
 static void close(S s) { if(s!=None) api.close((unsigned)s); }
 static bool bind(S s,const Address &a) { return !api.bind((unsigned)s,a.b,(int)size()); }
 static bool listen(S s) { return !api.listen((unsigned)s,4); }
+static Address local(S s) { Address a={}; int n=28; if(!api.name || api.name((unsigned)s,a.b,&n)) a=Address{}; return a; }
 static S accept(S s,Address &a) { int n=28; return (S)api.accept((unsigned)s,a.b,&n); }
 static int receive(S s,void *to,unsigned n) { return api.recv((unsigned)s,to,(int)n,0); }
 static int put(S s,const void *p,unsigned n) { return api.send((unsigned)s,p,(int)n,0); }

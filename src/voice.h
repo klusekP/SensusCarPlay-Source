@@ -107,11 +107,13 @@ static bool add(int i,int *mix,unsigned rate,int loud) {
     if(p.in!=s.in) { p.in=s.in; p.came=GetTickCount(); }
     // The last sample waits for a next one; it is not something to play.
     if(!c || c>2 || from<8000 || from>48000 || have<2) { p.on=false; return false; }
-    if(!p.on) { if(have<from*8/100 && s.on && GetTickCount()-p.came<100) return false; p.on=true; p.pos=0; }
+    // Music over Wi-Fi has more in hand: the phone reckons with a second there, and the air holds packets up (logi73)
+    const unsigned ahead=s.ahead<700 ? s.ahead : 700;
+    if(!p.on) { if(have<(ahead ? from/100*ahead/10 : from*8/100) && s.on && GetTickCount()-p.came<(ahead ? 400 : 100)) return false; p.on=true; p.pos=0; }
     // What has piled up in a call while the outputs were asked for would delay all of it.
     if(s.call && !p.pos && !p.trimmed) { p.trimmed=true; if(have>from/5) { const unsigned cut=have-from/10; s.out+=cut*c; have-=cut; } }
     // The phone's clock runs faster, or something held us up. Speech is never cut.
-    if(s.kind==1 && have>from/2) { const unsigned cut=have-from*15/100; s.out+=cut*c; have-=cut; ++area->cuts; }
+    if(s.kind==1 && have>(ahead ? from/100*(ahead+650)/10 : from/2)) { const unsigned cut=have-(ahead ? from/100*ahead/10 : from*15/100); s.out+=cut*c; have-=cut; ++area->cuts; }
     const unsigned step=(from<<16)/rate;
     for(unsigned k=0;k<part;k++) {
         if(have<2) { p.on=false; if(s.on) ++area->gaps; break; }

@@ -15,7 +15,7 @@ bash tests/build-host.sh "$T"
 rm -f "$T/data/stop"
 names=(); ids=()
 run() { local n=$1; shift; perl -e 'alarm 60; exec @ARGV' "$@" > "$T/$n.out" 2>&1 & names+=("$n"); ids+=($!); }
-for n in voice plane quiet title under route wheel decoder bluetooth names dns full fourth choice home boot live cluster night; do run $n "$T/$n"; done
+for n in voice plane quiet title under route wheel decoder bluetooth names dns full fourth choice home boot live lever questions watch cluster night; do run $n "$T/$n"; done
 run voice-lent "$T/voice" lent
 run voice-media "$T/voice" media
 run voice-notice "$T/voice" notice
@@ -42,6 +42,12 @@ finish
 for scenario in four timeout geometry silent early; do
     mkdir -p "$T/$scenario"; cp -R "$T/data" "$T/$scenario/"; rm -f "$T/$scenario/data/stop"
     run phone-$scenario env FOUR=1 LIVE_TILE=$scenario "$P" tests/phone.py "$T/host" "$T/$scenario"
+    finish
+done
+# As behind the car's module: what goes to the address that the app sees is lost
+for behind in named silent; do
+    mkdir -p "$T/$behind"; cp -R "$T/data" "$T/$behind/"; rm -f "$T/$behind/data/stop"
+    run phone-$behind env FOUR=1 LIVE_TILE=four BEHIND=$behind "$P" tests/phone.py "$T/host" "$T/$behind"
     finish
 done
 exit $bad

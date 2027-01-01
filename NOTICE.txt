@@ -5,4 +5,6 @@ Runtime from OpenIHU by X119, MIT (LICENSE-sdk.txt).
 Build tools, division runtime, firewall layout, car sound, microphone, day and night signal, driver display, Bluetooth and hotspot from SensusAndroidAutoPlus by aaayd, GPL-3.0.
 Checksum of the radio's DiPO.exe from Sensus-CarPlay-Core by nis057489.
 Cryptography: BearSSL by Thomas Pornin, MIT (LICENSE-bearssl.txt). Ed25519 after TweetNaCl, public domain.
+Voices over Wi-Fi: Opus (libopus) by Xiph.Org, Skype, Microsoft and others, BSD (LICENSE-opus.txt).
+Music over Wi-Fi: Code from FAAD2 is copyright (c) Nero AG, www.nero.com, GPL-2.0-or-later (LICENSE-faad2.txt), changed in 2026.
 Source: https://github.com/klusekP/SensusCarPlay-Source

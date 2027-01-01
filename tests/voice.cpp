@@ -86,6 +86,9 @@ int main(int n,char **v_) {
     area->micRate=0; area->sound[0].on=0; area->sound[0].call=0; Sleep(300); assert(!micInfoOurs); wake=false; micLoud=5; open(0,2,24000,1); __atomic_store_n(&area->micRate,24000u,__ATOMIC_RELEASE); feed(0,2500,500,20); assert(mic2Asks==1 && !micAsks); area->micRate=0; area->sound[0].on=0; Sleep(200);
     // And music again on the main one
     open(0,1,44100,2); feed(0,900,400,10000); a=mark(); feed(0,500,400,10000); v=since(a); assert(power(v,400,0)>7000 && !area->sound[0].call);
+    // Music over Wi-Fi: 600 ms are in hand before it is heard, and they stay
+    area->sound[0].on=0; Sleep(900); area->sound[0].ahead=600; open(0,1,44100,2); a=mark(); feed(0,400,400,10000); v=since(a); assert(power(v,400,0)<300); feed(0,700,400,10000); a=mark(); feed(0,500,400,10000); v=since(a); assert(power(v,400,0)>7000);
+    { const unsigned have=(area->sound[0].in-area->sound[0].out)/2; assert(have>44100*35/100 && have<44100*90/100); } area->sound[0].ahead=0; area->sound[0].on=0;
     area->micRate=0; Sleep(150); fwprintf(stdout,L"OK\n"); fflush(stdout); _Exit(0);
 }
 // The second half, a run of its own (voice lent): the car's sound comes back, and the radio's own way.

@@ -35,6 +35,29 @@ def compile_one(f):
     return str(o)
 with ThreadPoolExecutor(8) as pool:
     objects = list(pool.map(compile_one, sources))
+# Opus, for voices over Wi-Fi (src/speech.h)
+op = root/'third_party/opus'
+opus_flags = ['-include',str(root/'src/opus-port.h'),'-w','-I',str(ihu/'libc')]+[x for d in ('include','celt','silk','silk/fixed') for x in ('-I',str(op/d))]
+(out/'op').mkdir(exist_ok=True)
+def compile_opus(f):
+    o = out/'op'/(f.parent.name+'-'+f.stem+'.o')
+    if not o.exists() or o.stat().st_mtime < max(x.stat().st_mtime for x in (f,root/'src/opus-port.h',root/'src/speech.h')):
+        subprocess.check_call(tc.cc+tc.cflags+opus_flags+['-c',str(f),'-o',str(o)])
+    return str(o)
+with ThreadPoolExecutor(8) as pool:
+    objects += list(pool.map(compile_opus, sorted(op.rglob('*.c'))+[root/'src/speech.c']))
+# AAC, for music over Wi-Fi (src/music.h)
+fa = root/'third_party/faad2'
+faad_flags = ['-include',str(root/'src/music-port.h'),'-w','-I',str(ihu/'libc'),'-I',str(fa)]
+(out/'fa').mkdir(exist_ok=True)
+faad_heads = [*fa.rglob('*.h'),root/'src/music-port.h',root/'src/music.h']
+def compile_faad(f):
+    o = out/'fa'/(f.stem+'.o')
+    if not o.exists() or o.stat().st_mtime < max(x.stat().st_mtime for x in [f]+faad_heads):
+        subprocess.check_call(tc.cc+tc.cflags+faad_flags+['-c',str(f),'-o',str(o)])
+    return str(o)
+with ThreadPoolExecutor(8) as pool:
+    objects += list(pool.map(compile_faad, sorted(fa.glob('*.c'))+[root/'src/music.c']))
 helper = str(out/'receiver.o')
 subprocess.check_call(tc.cxx+tc.cflags+tc.cxxflags+['-Wall','-Wframe-larger-than=3900','-c','src/receiver.cpp','-o',helper])
 helper = tc.link('SensusCarPlayReceiver.exe',[helper]+objects,['coredll'])
@@ -51,6 +74,8 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
     for name in ['LICENSE','LICENSE-host.txt','LICENSE-sdk.txt','NOTICE.txt']:
         shutil.copy(name,pkg/(name if name.endswith('.txt') else name+'.txt'))
     shutil.copy(br/'LICENSE.txt',pkg/'LICENSE-bearssl.txt')
+    shutil.copy(op/'COPYING',pkg/'LICENSE-opus.txt')
+    shutil.copy(fa/'COPYING',pkg/'LICENSE-faad2.txt')
     (pkg/'qml').mkdir()
     for name in ['main.qml', 'problem.qml', 'actions.js', 'devices.png']:
         shutil.copy(root/'qml'/name,pkg/'qml')

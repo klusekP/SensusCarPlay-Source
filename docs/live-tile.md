@@ -10,6 +10,10 @@ CarPlay stays visible and usable in the open tile on the home screen, and not on
 2. Under **General**, turn on **Live CarPlay tile (experimental)** and tap **Done**.
 3. Connect as usual. To open the whole screen from the tile, use the button at the top of the CarPlay dock.
 
+While no picture is there, the tile shows the state of the connection below the same title:
+
+<img src="live-tile-title.png" width="380" alt="The open tile: the title SensusCarPlay, below it Connected and the button Full screen">
+
 The iPhone draws two layouts on the centre display: 748 × 856 for the whole screen, shown point for point, and 912 × 484 for the tile, shown as
 748 × 397. The larger picture for the tile keeps icons and letters the same size on the whole screen. The map on the driver display keeps its own stream.
 The radio keeps the touches in the upper part of the tile. The app's title covers that part, and every touch below it goes to the iPhone.

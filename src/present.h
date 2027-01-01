@@ -66,6 +66,7 @@ static DWORD run(void*) {
     release::back();                                      // only if it was not given back the last time
     while(!over) {
         Sleep(100);
+        release::returned();
         if(wanted) {
             gone=0;
             if(!on) mendAt=retellAt=nameAt=0;
@@ -89,6 +90,7 @@ static DWORD run(void*) {
         } else if(list) list(false,0,false);              // left so by a bad end: put right once
     }
     release::back();
+    for(unsigned t=GetTickCount();!release::returned() && GetTickCount()-t<6000;) Sleep(50);
     if(on) { if(list) list(false,0,false); tiles::step(false,false,false); tell(0); }
     return 0;
 }

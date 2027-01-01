@@ -1,6 +1,7 @@
 #pragma once
-// The button "Copy programs to USB": the radio's programs that speak with the car's connectivity module, with what they have
-// loaded, for the driver's stick. Before 1.0.13 it was the two that draw the tiles and the list of sources. They are read as they stand in memory, the way
+// The button "Copy programs to USB": the radio's programs that call a phone over Bluetooth, with what they have loaded, for the
+// driver's stick. A paired iPhone cannot call the car, so the car has to call it, and how that is done stands in them. Before 2.0.1 it was
+// those that speak with the connectivity module, before 1.0.13 those that draw the tiles and the list of sources. They are read as they stand in memory, the way
 // quiet.h reads DiPO.exe: no library is loaded for that and nothing is written into them. First into the app's own folder,
 // then to the stick, slowly and behind everything else, because an earlier way (0.15.2) made the radio stand still. Each
 // step is named in the report before it is taken. The libraries of DiPO.exe itself were fetched in this way with 0.15.3.
@@ -14,7 +15,7 @@ static unsigned count,done,kept,copying;                  // for the window
 static Part part[128];
 static const wchar_t *base_;
 static unsigned char piece[65536];
-static const wchar_t *const target[]={L"Telematics.exe",L"WLAN.exe",L"Communication.exe",L"CommManager.exe"};
+static const wchar_t *const target[]={L"NEventWatcher.exe",L"BT.exe"};
 enum { Targets=sizeof target/sizeof *target };
 static HANDLE program[Targets];
 static BOOL (*readOf)(HANDLE,const void*,void*,DWORD,DWORD*);

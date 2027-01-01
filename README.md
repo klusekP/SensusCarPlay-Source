@@ -47,7 +47,7 @@ repository is the source code. [How it works](docs/how-it-works.md) tells what w
 | Siri while the radio plays, music that goes on after an interruption | new in 0.15.0, not confirmed |
 | Changing between CarPlay and the radio | works since 0.16.0; CarPlay is in the list of sources on the driver display since 0.20.0 |
 | ChatGPT and other voice apps | changed in 0.7.1, not confirmed |
-| Wireless CarPlay | being tried. Seen in the car: an iPhone opens our Bluetooth service, accepts who we are and the proof of the car's chip, asks for the Wi-Fi and offers CarPlay. It never reached the receiver, also with the right address (0.11.1). 0.14.0 looks for the phone in the hotspot and asks it to connect, not tried yet |
+| Wireless CarPlay (switch in the settings) | connects since 2.0, with picture, touch and the map on the driver display. No sound from the car's loudspeakers over Wi-Fi yet |
 | Sound after the phone is connected again | works |
 | Start with the car | works in the car (1.0.6): see [boot.h](src/boot.h) |
 | Play, next and previous buttons of the car | work in the car, with 0.17.0 also while CarPlay is the source |
@@ -80,6 +80,11 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 5. Only now plug the iPhone in again.
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
+
+### Wireless CarPlay (experimental, off by default)
+
+CarPlay without a cable, over Bluetooth and the car's Wi-Fi hotspot. Turn it on in **Settings → General → Wireless CarPlay**, then tap **Connect**.
+[Step by step, with pictures](docs/wireless.md).
 
 ### CarPlay theme
 
@@ -163,7 +168,7 @@ does the right thing with those, not that a car behaves like them.
 ## What is next
 
 * **Voice apps** such as ChatGPT: see whether the change of 0.7.1 is enough.
-* **Wireless CarPlay.** Does the car's hotspot let the radio through to the phone, and the phone back to the radio, with the car's own SIM card?
+* **Wireless CarPlay.** Sound over Wi-Fi, longer sessions, and connecting without a tap.
 * **Start with the car.** Taking over an iPhone that was plugged in before.
 * **Steering wheel buttons:** see which of them the car hands to the app. The **reversing camera**.
 * **Other head units.** Tell us your IHU version and the checksum from the line "the radio's CarPlay is another one". Please do not upload files

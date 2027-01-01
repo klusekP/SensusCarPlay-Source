@@ -214,14 +214,20 @@ public:
   }
   // The Bluetooth test: 0 none, 1 it works, 2 it is over, 3 gone without a word
   int blue=0; DWORD blueAt=0; unsigned blueBeat=0;
+  unsigned told=0;                                       // lines of the test that are on the screen
   void readBlue() {
     if(!shared::area) return;
+    if(blue) {
+      auto &s=shared::area->screen; unsigned what;
+      while(told<128 && told<s.n && (what=__atomic_load_n(&s.what[told],__ATOMIC_ACQUIRE))) { set("lineAt",(int)((s.at[told]-s.at[0])/1000)); set("line",(int)what); set("lineCount",(int)++told); }
+      set("testSeconds",(int)(shared::area->blue.beat/1000));
+    }
     auto &b=shared::area->blue;
     if(blue!=1) { if(blue || !b.beat || b.done) return; blue=1; blueAt=GetTickCount(); }      // one that an earlier window has started
     if(b.beat!=blueBeat) { blueBeat=b.beat; blueAt=GetTickCount(); }
     if(__atomic_load_n(&b.done,__ATOMIC_ACQUIRE)) blue=2; else if(GetTickCount()-blueAt>15000) { blue=3; shared::area->stop=1; }
     if(blue==1 && running>1) b.stop=1;
-    set("hotspot",(int)b.hotspot); set("knocks",(int)b.knocks); set("far",(int)b.far);
+    set("hotspot",(int)b.hotspot); set("knocks",(int)b.knocks); set("far",(int)b.far); set("asksWifi",b.asks && !b.said); set("stage",(int)b.stage); set("lineUp",(int)b.line); set("pairAgain",(int)b.pair); set("calls",(int)b.calls);
     set("blueStep",(int)b.step); set("blueError",(int)b.error); set("blue",blue);
   }
   unsigned currentArea() const { return shared::area ? __atomic_load_n(&shared::area->confirmed,__ATOMIC_ACQUIRE) : 0; }
@@ -330,6 +336,17 @@ public:
       if(what==action::EnableAutoStart && done && running!=1 && blue!=1) onProbe(action::Connect);      // from now on, not only from the next start
       return;
     }
+    if(what==action::EnableWireless || what==action::DisableWireless) {
+      // "Connect without a cable": from then on Connect goes that way, and nobody looks for the phone on the cable
+      if(blue==1 || (running==1 && seen.joined)) return;
+      const wchar_t *file=boot::in(g_base,L"wireless");
+      if(what==action::EnableWireless) boot::put(file,1); else DeleteFileW(file);
+      wireless=boot::there(file);
+      ihu_log(L"[host] connect %s",wireless ? L"without a cable" : L"with a cable");
+      set("wireless",wireless);
+      if(wireless && running==1) shared::area->stop=1;
+      return;
+    }
     if(what==action::EnableLiveTile || what==action::DisableLiveTile) {
       if(running==1 || blue==1) return;
       const wchar_t *file=boot::in(g_base,L"tile-video");
@@ -361,11 +378,13 @@ public:
     }
     if(what==action::SaveReport) { set("exported",saver::start() ? 4 : 3); return; }     // 4: it goes on
     if(what==action::Stop) { if(shared::area) shared::area->stop=1; return; }
+    if(what==action::Connect && wireless && blue!=1) what=action::WirelessTest;
     if(what==action::WirelessTest) {
       if(!shared::area) return;
       if(blue==1) { shared::area->blue.stop=1; return; }
       if(running==1) return;
     }
+    if(what==action::PhoneWifiOn) { if(shared::area && blue==1) shared::area->blue.said=1; return; }
     if(blue==1) return;
     if(what==action::ClearData) {
       // Not while a receiver works, also one that this app has not noticed yet.
@@ -386,6 +405,7 @@ public:
     if((hw::ended.get() && hw::ended.get()!=(0x10000|114)) || hw::broken.get()) { if(hw::ended.get()) startDecoder(); else hw::broken.put(0); }
     shared::area->status=check::Status{};
     memset(&shared::area->blue,0,sizeof shared::area->blue); memset(&shared::area->air,0,sizeof shared::area->air); blueBeat=0;
+    memset(&shared::area->screen,0,sizeof shared::area->screen); told=0; set("lineCount",0);
     shared::area->air.on=air;
     seen=check::Status{};
     publish();
@@ -395,14 +415,16 @@ public:
     changedAt=GetTickCount();
     state(1);
     if(!air) return;
-    set("blueStep",0); set("blueError",0); set("hotspot",0); set("knocks",0); set("far",0);
+    set("blueStep",0); set("blueError",0); set("hotspot",0); set("knocks",0); set("far",0); set("asksWifi",0); set("stage",0); set("lineUp",0); set("pairAgain",0); set("calls",0);
     wsprintfW(path,L"%sSensusCarPlayBluetooth.exe",g_dir);
     if(ihu_spawn(path,0)) { blue=1; blueAt=GetTickCount(); }
     else { ihu_log(L"[host] the wireless test did not start, error %u",GetLastError()); blue=3; shared::area->stop=1; }
     set("blue",blue);
   }
+  bool wireless=false;
   void begin() {
     set("nativeHost",1);
+    wireless=boot::there(boot::in(g_base,L"wireless")); set("wireless",wireless);
     set("resizeEnabled",boot::there(boot::in(g_base,L"tile-video")));
     voice::old=boot::there(boot::in(g_base,L"music-old")); set("oldMusic",voice::old);
     cluster::home=g_base; cluster::read(); showMap();

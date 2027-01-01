@@ -42,6 +42,19 @@ static void tell(const wchar_t *when) {
     memset(s,0,sizeof s);
     if(api.tcp && !api.tcp(s)) ihu_log(L"[traces] %s: connections: from here %u, to here %u, failed %u, open %u",when,s[4],s[5],s[6],s[8]);
 }
+// What the guests' packets do while the way is open: whether their questions about the internet get as far as the radio. Then the car could answer
+// them, and no SIM would be needed to begin. Every 2 s, and only what is new
+static void flow() {
+    static U before[64],at,lines; static bool any; static U now[64];
+    const U t=GetTickCount();
+    if(!api.ip || lines>=40 || (any && t-at<2000)) return;
+    memset(now,0,sizeof now); at=t;
+    if(api.ip(now)) return;
+    if(any && (now[4]!=before[4] || now[5]!=before[5] || now[12]!=before[12] || now[7]!=before[7])) {
+        ++lines; ihu_log(L"[traces] in 2 s: came %u, for others %u, sent on %u, no route %u, thrown away %u",now[2]-before[2],now[4]-before[4],now[5]-before[5],now[12]-before[12],now[7]-before[7]);
+    }
+    any=true; memcpy(before,now,sizeof now);
+}
 // Who is at our door: each address once. A guest's own one: it was let through. A box's: an address was put in its place (NAT).
 static void visitors(U port) {
     static U seen[8],n; static U t[1+5*256];

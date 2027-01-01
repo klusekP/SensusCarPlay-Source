@@ -5,7 +5,7 @@
 #include "queue.h"
 namespace shared {
 // Sound on its way: one side puts, the other takes. turn goes up with every new stream.
-struct Sound { enum : unsigned { Size=1u<<16 }; unsigned turn,on,kind,call,rate,channels,in,out; short data[Size]; };    // kind: 1 music, 2 speech, 3 other
+struct Sound { enum : unsigned { Size=1u<<17 }; unsigned turn,on,kind,call,rate,channels,in,out,ahead; short data[Size]; };    // kind: 1 music, 2 speech, 3 other. ahead: ms kept in hand before it is heard, 0 the usual
 // App -> receiver: the place granted by the radio. Receiver -> app: the phone's confirmed area.
 // Hidden in 'confirmed' means the regular, full-only session. Unknown keeps full
 // video available, but we cannot yet tell which rectangle would get a touch.
@@ -39,14 +39,16 @@ struct Area {
     unsigned window;                                     // the last sign of the app's window: the radio may close it (reopen.h)
     unsigned seen;                                       // it is on the screen
     unsigned wantFull;                                   // goes up when the window shall come on the whole screen (reopen.h)
+    unsigned bluetooth;                                  // the HMI has said that the car's Bluetooth is there again (release.h, wheel.h)
     unsigned letting;                                    // since when the car's Bluetooth is letting go of the phone, 0: it has, or nobody asked (release.h, wheel.h)
     unsigned serving;                                    // the last sign of the receiver that the radio has started (boot.h)
     unsigned opened,reloaded,regain;                     // when the window was opened anew after a choice, when the radio was told to read its tiles anew (reopen.h), 0 never; how often the source is to be asked back (voice.h)
     unsigned moved;                                      // when the window last came to a place on the screen (main.cpp)
     unsigned calls;                                      // that went to another output (voice.h)
-    struct { unsigned stop,step,error,beat,done,hotspot,devices,knocks,tries,way,far; } blue; // CarPlay without a cable (bluetooth.h, hotspot.h)
+    struct { unsigned stop,step,error,beat,done,hotspot,devices,knocks,tries,way,far,asks,said,stage,line,pair,calls; } blue; // CarPlay without a cable (bluetooth.h, hotspot.h). asks: the phone's Wi-Fi is to be switched off and on, said: it was (steps.h). calls: the car calls the phone itself. stage: 0 getting ready, then steps::now+1; line: the phone has its line for CarPlay open; pair: it did not come, pairing anew may help
     // on: the app wants it without a cable. The rest is what the phone is told of the receiver; known: it is there
     struct { unsigned on,known,port; char id[40],mac[18]; unsigned char number[6]; } air;
+    struct { unsigned n,at[128],what[128],phone; } screen;     // the wireless test, for the screen: when, and what (main.qml) <<24 | a number
     unsigned across;                                     // how much of the width of its picture the phone uses, 0: not said (session.h)
     unsigned place,confirmed,viewRequest;
     unsigned micMode;                                     // the microphone is set up for a call (voice.h); to be undone
@@ -70,7 +72,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea31");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea37");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;
@@ -78,6 +80,25 @@ static bool open() {
 #else
 static bool open();
 #endif
+// The same lines for a computer in the hotspot: how many milliseconds after the first, what, and the number
+static unsigned screenLines(char *to,unsigned room) {
+    unsigned k=0;
+    for(unsigned i=0;area && i<128 && i<area->screen.n && k+36<room;i++) {
+        const unsigned what=__atomic_load_n(&area->screen.what[i],__ATOMIC_ACQUIRE);
+        if(!what) break;
+        const unsigned v[3]={area->screen.at[i]-area->screen.at[0],what>>24,what&0xffffff};
+        for(unsigned j=0;j<3;j++) { char d[10]; unsigned n=0,x=v[j]; do d[n++]=(char)('0'+x%10); while(x/=10); while(n) to[k++]=d[--n]; to[k++]=j<2 ? ' ' : '\n'; }
+    }
+    return k;
+}
+// what is 0 until it is written
+static void tellScreen(unsigned what,unsigned more) {
+    if(!area) return;
+    const unsigned n=__atomic_fetch_add(&area->screen.n,1u,__ATOMIC_ACQ_REL);
+    if(n>=128) return;
+    area->screen.at[n]=GetTickCount();
+    __atomic_store_n(&area->screen.what[n],what<<24|(more&0xffffff),__ATOMIC_RELEASE);
+}
 // ---- the receiver's side of the queue
 static void clear() {
     __atomic_store_n(&area->queue[0],0u,__ATOMIC_RELEASE);

@@ -23,6 +23,12 @@ static struct {
 alignas(8) static U face[512],box[64];                    // objects of the radio's, with more room than they take
 static char name[34],key[66];
 static volatile U known,asking,over,devices,band;
+static volatile U confirmed;                              // 0x30f: the module has told since this was cleared that the car's internet comes over Bluetooth (3)
+static volatile int online=-1;                            // 0x30a: 1 the car has internet, 0 not, -1 not known
+static volatile U from;                                   // 0x30f: where the car's internet comes from, 2 its SIM, 3 the phone, 0 not known
+static volatile bool keep;                                // it is asked for again and again
+static volatile U again;                                  // switched off and on for steps.h: 1 to be done, 2 told to go off, 3 told to go on, 4 on again, 5 it did not go off
+static U offAt,value=2;                                   // value: what the car's Wi-Fi is told, 2 a hotspot, 0 nothing. The switch on the car's own page sends the same (WLAN.exe, 0x32fe0)
 static volatile int mode=-1;                              // -1: not known
 static volatile U onSince,began,refused;                  // refused: it was told to go on and did not
 static U reads,readAt;
@@ -52,12 +58,12 @@ static bool openBox() {
 }
 // On a thread of its own: the call waits for the other side, however long that takes.
 static DWORD ask(void*) {
-    static const U on=2;
+    static U on; on=value;
     const U q=question,t=GetTickCount();
     const int e=q==2 ? api.request(api.telematics,(int)Mode,0,0,2,4,(const u8*)&on) : api.request(api.telematics,(int)(q>=Read ? more[q-Read] : q ? Mode : Name),0,0,0,0,0);
-    if(q>=Read) { ihu_log(L"[hotspot] asked for %x: %d (0 is good), %u ms",more[q-Read],e,GetTickCount()-t); __atomic_store_n(&asking,0u,__ATOMIC_RELEASE); return 0; }
+    if(q>=Read) { static int last[Mores]; static bool once[Mores]; if(!once[q-Read] || last[q-Read]!=e) ihu_log(L"[hotspot] asked for %x: %d (0 is good), %u ms",more[q-Read],e,GetTickCount()-t); once[q-Read]=true; last[q-Read]=e; __atomic_store_n(&asking,0u,__ATOMIC_RELEASE); return 0; }
     static int told[3]={-1,-1,-1};
-    if(e!=told[q] || q==2) { told[q]=e; ihu_log(L"[hotspot] %s: %d (0 is good), %u ms",q==2 ? L"told to go on" : q ? L"asked whether it is on" : L"asked for its name",e,GetTickCount()-t); }
+    if(e!=told[q] || q==2) { told[q]=e; ihu_log(L"[hotspot] %s: %d (0 is good), %u ms",q==2 ? on ? L"told to go on" : L"told to go off" : q ? L"asked whether it is on" : L"asked for its name",e,GetTickCount()-t); }
     __atomic_store_n(&asking,0u,__ATOMIC_RELEASE);
     return 0;
 }
@@ -96,6 +102,8 @@ static void answered(const u8 *m,U n) {
         // Up to four numbers. What is longer could name something, then only its length
         U v[4]={};
         if(size<=16 && size<=n-34) memcpy(v,m+34,size);
+        if(command==0x30a) { static int before=-2; const int is=good && size>=4 ? (v[0] ? 1 : 0) : -1; if(is>=0) online=is; if(is==before) continue; before=is; }
+        if(command==0x30f && good && size>=4) { confirmed=v[0]==3; from=v[0]; }
         ihu_log(L"[hotspot] %x says: result %d, kind %x, %u bytes: %x %x %x %x",command,(int)word(m+10),word(m+26),size,v[0],v[1],v[2],v[3]);
     }
 }
@@ -169,13 +177,21 @@ static void step() {
     if(!opened && !useless) opened=openBox();
     if(opened && !__atomic_load_n(&asking,__ATOMIC_ACQUIRE)) {
         int q=-1;
-        if((mode==0 || mode==1) && switches<2 && (!switches || t-switchAt>15000)) { q=2; ++switches; switchAt=t; modeAt=t-1000; }
-        else if(!modeAt || (int)(t-modeAt)>(mode==2 ? 10000 : 2000)) { q=1; modeAt=t|1; }
-        else if(!nameAt || (int)(t-nameAt)>5000) { q=0; nameAt=t|1; }
+        if(over && again==1) again=0;
+        if(again==1) { q=2; value=0; again=2; offAt=t; modeAt=t-1000; }
+        else if(again==2 && (over || (mode==0 && (int)(t-offAt)>4000) || (int)(t-offAt)>15000)) {      // whatever became of it, it is told to go on
+            ihu_log(L"[hotspot] the car's Wi-Fi was at %d after %u ms (0: it went off)",mode,t-offAt);
+            again=mode==0 || over ? 3 : 5; q=2; value=2; switches=1; switchAt=t; modeAt=t-1000;
+        }
+        else if(again!=2 && (mode==0 || mode==1) && switches<2 && (!switches || t-switchAt>15000)) { q=2; ++switches; switchAt=t; modeAt=t-1000; }
+        else if(!modeAt || (int)(t-modeAt)>(again==2 ? 1000 : mode==2 ? 10000 : 2000)) { q=1; modeAt=t|1; }
+        else if(!nameAt || (int)(t-nameAt)>(again>2 || keep ? 2000 : 5000)) { q=0; nameAt=t|1; }
         // Last, when all that is needed is there: a question that is never answered would hold up the others
         if(q<0 && known && mode==2 && reads<Mores && (!readAt || (int)(t-readAt)>1000)) { q=(int)(Read+reads++); readAt=t|1; }
+        if(q<0 && keep && reads==Mores && (int)(t-readAt)>2500) { q=(int)(Read+1); readAt=t|1; }
         if(q>=0) { asking=1; question=(U)q; HANDLE h=CreateThread(0,0,ask,0,0,0); if(h) CloseHandle(h); else asking=0; }
     }
+    if(again==3 && mode==2 && t-onSince>=1000) again=4;
     if(switches==2 && mode!=2 && t-switchAt>15000 && !refused) { refused=1; ihu_log(L"[hotspot] the car does not switch it on"); }
     if(opened) {
         U got=0;
@@ -184,7 +200,7 @@ static void step() {
     } else Sleep(100);
     if(!known) overhear();
 }
-static DWORD run(void*) { while(!over) step(); return 0; }
+static DWORD run(void*) { while(!over || again==1 || again==2 || __atomic_load_n(&asking,__ATOMIC_ACQUIRE)) step(); return 0; }
 // Name and password are known and it is on the air, or nobody can say whether
 static bool ready() {
     if(!__atomic_load_n(&known,__ATOMIC_ACQUIRE)) return false;

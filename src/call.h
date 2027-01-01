@@ -60,10 +60,10 @@ static DWORD run(void*) {
     const bool tells=finder::load();
     if(tells) finder::announce();
     static u8 alive[256]; static U why[4],times[4];
-    U at=1,round=0,toldAt=0,here=0,askedAt=0,pause=0,tries=0,lookedAt=0;
+    U echoes=0,at=1,round=0,toldAt=0,here=0,askedAt=0,pause=0,tries=0,lookedAt=0;
     phone=phonePort=sent=refused=0; fault=0; memset(alive,0,sizeof alive); memset(why,0,sizeof why); memset(times,0,sizeof times);
     while(!stop) {
-        if(finder::joined) { tries=0; pause=3000; askedAt=GetTickCount(); Sleep(200); continue; }        // it is here
+        if(finder::joined) { if(const U p=way::phone; h && p && echoes<3) { ++echoes; const U began=GetTickCount(),e=ping(h,p,500); ihu_log(L"[call] an echo from the phone itself, .%u: %u after %u ms (0 is good)",p&255,e,GetTickCount()-began); } tries=0; pause=3000; askedAt=GetTickCount(); Sleep(200); continue; }        // it is here
         if(tells && finder::ref[0]) { sock::S s=(sock::S)finder::api.socket(finder::ref[0]); u8 ready=0; if(sock::wait(&s,1,&ready,1)>0 && ready && finder::api.process(finder::ref[0])) finder::drop(0); }
         // Those that answered are asked again and again, a phone may take a while to begin its service.
         if(!lookedAt || GetTickCount()-lookedAt>2500) {

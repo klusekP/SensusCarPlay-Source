@@ -13,7 +13,7 @@
 // anything else, and one look has to do. Still an end or a beginning may be missed: each alone is a press as well.
 #include "reopen.h"
 namespace wheel {
-enum : unsigned { Screen=0, Own=3, Key=2, Icon=13, Chosen=17, LetGo=10, Nothing=~0u };
+enum : unsigned { Screen=0, Own=3, Key=2, Icon=13, Chosen=17, LetGo=10, Returned=11, Nothing=~0u };
 struct Call { unsigned function,kind,press; };
 static HANDLE (*create)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*); static void *(*map)(HANDLE,DWORD,DWORD,DWORD,DWORD);
 static const volatile unsigned *list,*queue;
@@ -88,6 +88,7 @@ static void step() {
     if((queue[3]==1 || queue[3]==2) && written && c.function!=askedLast && c.function<64 && asks<80) { ++asks; askedLast=c.function; ihu_log(L"[wheel] the radio asks its own CarPlay, function %u: %x %x",c.function,c.kind,c.press); }
     // The car's Bluetooth has let go of the phone (release.h)
     if((queue[3]==1 || queue[3]==2) && written && c.function==LetGo && shared::area->letting) { ihu_log(L"[wheel] the car's Bluetooth has let go after %u ms",GetTickCount()-shared::area->letting); shared::area->letting=0; }
+    if((queue[3]==1 || queue[3]==2) && written && c.function==Returned) shared::area->bluetooth=1;
     // While it is asked a button has all its three words; afterwards nothing is written.
     const bool asked=written==12 && c.function==Key,after=written==0;
     if(written && !asked) last.function=Nothing;          // something else was asked in between

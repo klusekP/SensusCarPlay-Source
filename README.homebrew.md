@@ -16,6 +16,82 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
 
+## 2.0.21-beta • Light and dark, smooth changes of size
+
+- **All that is new in 1.0.21-beta is here too**, with and without a cable: CarPlay follows the car's day and night, the picture changes smoothly between the open tile and the whole screen, and the SensusCarPlay icon on the CarPlay screen opens the app's settings.
+
+## 2.0.20-beta • Calls over the car's Bluetooth, a try
+
+- **Calls without a cable:** the car's Bluetooth keeps the iPhone while CarPlay is on, so that a call can go over the car's own hands-free with its microphone. If the other side does not hear you, choose the car's Bluetooth as the sound source on the iPhone's call screen. With a cable nothing changes.
+- **Siri without a cable** still does not hear the car's microphone.
+
+## 2.0.19-beta • The iPhone is asked again
+
+- **Connecting without switching the hotspot:** an iPhone that looks for the internet once more after it was asked to come is now asked again as soon as it has its answer. Before that the hotspot went off and on for nothing.
+- **An iPhone that leaves before CarPlay begins** is asked to come again, up to three times.
+- **Microphone without a cable:** the iPhone does not hear the car's microphone yet. Use the cable for calls and Siri.
+
+## 2.0.18-beta • The hotspot stays on when it can
+
+- **The hotspot is not switched off and on each time:** the iPhone is asked to come first. Only when it does not come within a few seconds is the hotspot switched off and on.
+- **Quicker answer:** the iPhone's look for the internet is answered at once instead of after several tries.
+- **Sound in each connection:** the app no longer takes turns with the iPhone's own microphone, which left every second connection without any sound.
+
+## 2.0.17-beta • Only the hotspot, without the car's internet
+
+- **The car's internet is not needed to connect:** an iPhone looks for the internet when it joins the car's hotspot, and does not come to the app when it finds none. The app now opens the way first, has the iPhone join anew, and answers that question itself. It no longer waits for the car to be online.
+- **A car that refuses to open the way** is asked again with its own internet switched off for a moment. Afterwards it is as it was before.
+- **Microphone without a cable, a try:** the app takes turns from one connection to the next: once the car's microphone, once the iPhone's own.
+
+## 2.0.16-beta • The song on the driver display
+
+- **All that is new in 1.0.20-beta is here too**, with and without a cable: the song on the driver display and under the map, and Siri with the voice button on the steering wheel.
+
+## 2.0.15-beta • An iPhone that is new to the car, or was restarted, connects
+
+- **The car's internet first:** an iPhone looks for the internet when it joins the car's hotspot, and has no way to the app when it finds none. The app now waits up to 75 seconds for the car to be online, and gives the iPhone 15 seconds to look. Found and tried by kolsys.
+- **The car calls more iPhones by itself:** the iPhone is also remembered when it tells its address in another message. By kolsys.
+
+## 2.0.14-beta • Connects with the car's internet switched off
+
+- **The car's internet switched off:** the app now opens the way for the iPhone then as well, with only the hotspot on. When CarPlay ends, the car's internet is off again.
+
+## 2.0.13-beta • The microphone without a cable, a first try
+
+- **Microphone without a cable:** what the car's microphone hears is sent to the iPhone's own address in the car's hotspot, and at the right pace for Siri. It does not reach the iPhone yet, see 2.0.19.
+- **The phone tile** says that the phone is used by Apple CarPlay, as with a cable: the car's Bluetooth lets go of the iPhone while CarPlay is on, and the app asks for it back afterwards until the car confirms it.
+
+## 2.0.11-beta • Only the hotspot is needed
+
+- **Only the car's hotspot is needed to connect.** The app no longer waits for the car's internet, for no iPhone. If the iPhone does not come, the app turns the hotspot off and on and tries again by itself, up to five times.
+- **Music, directions, calls and Siri** without a cable go the same way through the car as with it.
+- **All that is new in 1.0.19-beta is here too**, with and without a cable: the settings for the driver display, the smoother picture on the centre screen, and the fixes for sound and reconnecting.
+
+## 2.0.10-beta • Sound over Wi-Fi
+
+- **Music without a cable:** the iPhone sends music over Wi-Fi as AAC and gives the car no sound at all without it. The app can play it now, together with calls and Siri.
+- **No waiting for the car's internet:** an iPhone that has connected before is called right away, also while the car is still offline. Only if it does not come, the app waits for the internet once, as before.
+- **Quicker connection:** the car is asked again at once when it refuses to open the way to the app.
+
+## 2.0.9-beta • The hotspot comes back
+
+- **The car's hotspot is put back on the air** when wireless CarPlay ends. It could disappear until it was switched off and on by hand.
+- **Connecting** always starts with a fresh hotspot again, and the car is asked once more when it does not open the way to the app.
+- **The car calls your iPhone:** the iPhone is now remembered by the address it tells itself.
+- **Reports** of the last eight connections are kept.
+
+## 2.0.8-beta • The iPhone connects by itself
+
+- **The car calls your iPhone.** After the first connection the app remembers the iPhone and calls it over Bluetooth, so nobody has to tap the car on the phone each time.
+- **Start with the car** works with **Wireless CarPlay** as well: get in, and the app looks for your iPhone by itself. The car has to be online first, which can take a minute.
+- **Shorter waiting:** the app goes on as soon as the iPhone is seen on the car's Wi-Fi.
+- **Sound over Wi-Fi:** the app offers Opus for calls, Siri and directions, which the iPhone asks for without a cable. Music comes uncompressed.
+
+## 2.0.7-beta • CarPlay without a cable
+
+- **Wireless CarPlay** over Bluetooth and the car's Wi-Fi hotspot, experimental and off by default: turn on **Settings > General > Wireless CarPlay** and tap **Connect**. The screen shows how far it is and what to do. [Step by step, with pictures](docs/wireless.md).
+- Over Wi-Fi there is no sound from the car's loudspeakers yet. For CarPlay with sound use the cable, which works as in 1.0.18.
+- The [live CarPlay tile](docs/live-tile.md) and everything else from 1.0.18 is in it.
 ## 1.0.21-beta • Light and dark, smooth changes of size
 
 - **CarPlay follows the car's day and night:** new under **Settings > General > CarPlay theme**. **Auto**, the default, changes between light and dark together with the car; a short shadow changes nothing. **Light** and **Dark** keep one of them. For Auto, set the appearance of CarPlay on the iPhone to Automatic.

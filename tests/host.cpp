@@ -37,10 +37,10 @@ int main(int,char **a) {
     if(chosen) cluster::home=L"";
     static check::Status s; signal(SIGPIPE,SIG_IGN);
     dir=a[1];
-    sock::four=getenv("FOUR")!=0;
+    sock::four=getenv("FOUR")!=0; way::shut=getenv("BEHIND")!=0;
     if(!pairing::begin() || !session::openDoors()) return 2;
     shared::area=new shared::Area(); shared::clear();
-    session::begin(s,getenv("LIVE_TILE")!=0);
+    session::begin(s,getenv("LIVE_TILE")!=0); shared::tellScreen(1,0); shared::tellScreen(35,77u<<16|55u<<8|1);
     const bool early=getenv("LIVE_TILE") && std::string(getenv("LIVE_TILE"))=="early";
     shared::area->place=shared::Whole;
     shared::area->theme=chosen ? shared::Dark : shared::Light;
@@ -62,7 +62,7 @@ int main(int,char **a) {
         }
         if(session::carWanted) { puts("asked for Home"); session::carWanted=0; if(!early) shared::area->place=shared::Tile; }
         if(s.main && !shared::area->fingers) shared::area->theme=chosen ? shared::Light : shared::Dark;
-        if(s.main && !shared::area->fingers) { for(unsigned v:{100u|200u<<10|1u<<20,300u|500u<<10|3u<<20,310u|510u<<10|3u<<20,310u|510u<<10,120u|220u<<10|1u<<20,600u|400u<<10|1u<<20|1u<<23}) shared::touch(v); shared::area->wantMain=1; for(unsigned k:{3u,4u,5u}) shared::press(k); shared::speak(2); shared::speak(3); } auto &a=*shared::area; if(a.micRate==44100 && !a.micIn) { for(unsigned i=0;i<1000;i++) a.mic[i]=(short)i; a.micIn=1000; a.taken=1; session::patience=700; }  static unsigned since_; if(a.taken==1 && !a.returned) { if(!since_) since_=GetTickCount(); if(GetTickCount()-since_>300) a.returned=1; } if(a.returned==1 && a.taken==1 && session::sound_==session::Theirs) a.taken=2; if(a.taken==2 && session::sound_==session::Taken) { a.taken=3; shared::press(3); } if(FILE *f=fopen((dir+"/stop").c_str(),"r")) { fclose(f); break; } }
+        if(s.main && !shared::area->fingers) { for(unsigned v:{100u|200u<<10|1u<<20,300u|500u<<10|3u<<20,310u|510u<<10|3u<<20,310u|510u<<10,120u|220u<<10|1u<<20,600u|400u<<10|1u<<20|1u<<23}) shared::touch(v); shared::area->wantMain=1; for(unsigned k:{3u,4u,5u}) shared::press(k); shared::speak(2); shared::speak(3); } auto &a=*shared::area; if(a.micRate==44100 && !a.micIn) { for(unsigned i=0;i<1000;i++) a.mic[i]=(short)i; a.micIn=1000; a.taken=1; session::patience=700; } static bool voiced; if(a.micRate==24000 && !voiced) { voiced=true; for(unsigned i=0;i<1500;i++) a.mic[(a.micIn+i)%shared::Area::MicSize]=(short)(i%60*200); a.micIn+=1500; }  static unsigned since_; if(a.taken==1 && !a.returned) { if(!since_) since_=GetTickCount(); if(GetTickCount()-since_>300) a.returned=1; } if(a.returned==1 && a.taken==1 && session::sound_==session::Theirs) a.taken=2; if(a.taken==2 && session::sound_==session::Taken) { a.taken=3; shared::press(3); } if(FILE *f=fopen((dir+"/stop").c_str(),"r")) { fclose(f); break; } }
     session::finish();
     if(session::contact[0].down || session::contact[1].down) { puts("a finger stays down"); return 3; }
     std::ofstream(dir+"/sound",std::ios::binary).write((const char*)shared::area->sound[0].data,7680);
