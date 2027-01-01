@@ -10,7 +10,7 @@ The public Homebrew repository is zengchao0215/SensusCarPlay-Store. Package ID 0
 2. Update the fork's clean main with a fast-forward only: `git push fork upstream/main:main`. Never force-push main; inspect first if it is not a fast-forward.
 3. On a clean vehicle-0f5d5c05 branch, run `git rebase upstream/main`. Resolve conflicts carefully; recheck both DiPO checksums, title-manager and face addresses, and the FPS expression. If upstream changes code that accesses DiPO, review every use for the selected addresses; do not assume binary structures remain compatible.
 4. Set app.conf Version greater than the highest known number used for package ID 0x000000E9 and update VersionName. Record the version below and commit the update. Build with Python dependencies ziglang and PySide6 using `python build.py`. This creates out/package and, when SPAppstore-SampleRepo is adjacent, an out/repo. Check the package with the repo tool before publishing.
-5. Update a checkout of SensusCarPlay-Store: `python ../SPAppstore-SampleRepo/repo-tool.py add . ../SensusCarPlay-vehicle/out/package`, then `python ../SPAppstore-SampleRepo/repo-tool.py check .`; inspect the diff, commit and push. After publishing check the remote repository too. Test in the car before treating a build as proven.
+5. Update a checkout of SensusCarPlay-Store: `python ../SPAppstore-SampleRepo/repo-tool.py add . ../SensusCarPlay-vehicle/out/package --ihu 3.2`, then `python ../SPAppstore-SampleRepo/repo-tool.py check .`; inspect the diff, commit and push. After publishing check the remote repository too. Test in the car before treating a build as proven.
 
 ## Version record
 
