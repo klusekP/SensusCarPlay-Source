@@ -1,70 +1,130 @@
 # RFC: windshield HUD navigation feasibility
 
-Related: [#28](https://github.com/klusekP/SensusCarPlay-Source/issues/28) and
+Related: [#28](https://github.com/klusekP/SensusCarPlay-Source/issues/28),
+[#44](https://github.com/klusekP/SensusCarPlay-Source/pull/44) and
 [#52](https://github.com/klusekP/SensusCarPlay-Source/pull/52).
 This is a research proposal, **not an implementation or a claim of HUD support**.
-The owner of a 2021 XC60 with an IHU 3.2 has expressed interest in windshield HUD
+The owner of a 2021 XC60 with IHU 3.2 has expressed interest in windshield HUD
 navigation alongside the existing center-screen/instrument-cluster experience.
 
-## Current evidence and remaining gap
+## Decision and evidence (2027-01-02)
 
-The existing CarPlay map in the instrument cluster is a projected video stream.
-The windshield HUD instead uses structured guidance. The two receiver paths must
-not be conflated:
+**Windshield HUD: blocked.** The existing CarPlay cluster map is projected
+video; the factory windshield HUD is a different, native guidance surface.
+A structured input from the phone does not establish a supported HUD output.
 
-- **Factory receiver:** Prada369's analysis of the 4971FD1F factory build in #28
-  and #44 reports no structured maneuver interface in the factory DiPO receiver
-  path. The turn-by-turn resource flag and route-guide status are not maneuver
-  data. No independently supported HUD publishing interface was found.
-  The built-in Sensus navigation drives the HUD with its own routing; the
-  CarPlay navigation-source selector does not import a CarPlay route.
-- **Independent receiver:** kolsys reports in #52 that iAP2 stream 130 over Wi-Fi
-  produced 430 route-guidance messages (0x5201 and 0x5202) in one session on a V60
-  with IHU 3.2. This is evidence of a structured input on that receiver, not
-  evidence of the same input in the factory receiver. USB and separate Apple
-  Maps/Google Maps coverage, fields and validity semantics remain unverified.
-- **Output:** #52's experimental DIMManager helper remained silent (step 0,
-  no heartbeat), with nothing shown on the driver display. #52 was closed
-  and the author retained that work on the separate hud-guidance branch.
-  The maintainer explicitly requested that it remain separate until it
-  works in a car. This is not a working or supported native HUD interface.
-  No runtime changes to DIMManager or the driver display are proposed here.
+### Gate 2: structured input — partially evidenced
 
-The missing output interface is the main blocker. Structured input alone does
-not establish HUD feasibility, and the absence of that input in one factory
-build does not disprove the independent receiver's reported observations.
+- **Factory receiver:** Prada369's static analysis of factory build
+  `4971FD1F` in #28 and #44 found no structured maneuver interface in the
+  DiPO receiver. The turn-by-turn resource flag and route-guide status are
+  not maneuver data. The factory receiver does not declare the
+  `RouteGuidanceDisplayComponent` in iAP2 identification.
+- **Independent receiver:** kolsys reported in #52 that an independent
+  receiver declaring that component obtained 430 route-guidance messages
+  over Wi-Fi (iAP2 stream 130) in one V60 IHU 3.2 session. As clarified in
+  [#44](https://github.com/klusekP/SensusCarPlay-Source/pull/44#issuecomment-8282110716),
+  the message family is Route Guidance, not Location:
+  `0x5200` starts updates, `0x5201` reports route guidance,
+  `0x5202` reports maneuver updates, and `0x5203` stops updates.
+  The subscription and structured data are evidence for this receiver,
+  not for the factory path.
+- USB reception on the user's XC60, Apple Maps vs Google Maps coverage,
+  precise field semantics, distance units and validity/expiry are not
+  established by that wireless report.
 
-## Research gates
+### Gate 3: independent native windshield HUD output — blocked
 
-1. Confirm the particular vehicle has the factory HUD and record only the
-   relevant IHU and HUD software variants. Reproduce factory navigation behavior
-   while parked; use supported/read-only diagnostics.
-2. **Partially evidenced:** independently verify structured navigation events
-   from the receiver, including maneuver type, distance, units and validity/
-   expiry. Verify USB and Wi-Fi, Apple Maps and Google Maps separately.
-   A video stream or ownership flag alone is insufficient. Avoid retaining
-   raw packets, destinations, device identities or other personal data.
-3. **Blocked:** identify a supported native navigation provider API, including
-   registration, ownership, expiry and relinquishment. It must be possible to
-   publish independently without interfering with factory navigation or safety
-   alerts. The reported internal DIMManager experiment does not satisfy this
-   gate; do not ship or enable it as part of this RFC.
-4. Only if both paths are independently verified, propose a separate
-   implementation with capability detection, explicit opt-in and fail-closed
-   behavior. Display only validated, current events; clear immediately on loss
-   of ownership, disconnect, stale data, unsupported maneuver or invalid input.
-5. Validate parser limits and state transitions with host fixtures; verify
-   native navigation, HUD warnings, road-sign and driver-assistance displays
-   remain unaffected using parked testing and appropriate supervised validation.
-   Do not advertise compatibility until the maintainer has credible in-car
-   evidence on the stated hardware and software.
+[Prada369's follow-up](https://github.com/klusekP/SensusCarPlay-Source/pull/44#issuecomment-8285108215)
+reports the following from one factory build, not from a verified runtime
+interface across all Sensus variants:
+
+- The windshield HUD is HMI-internal. No independent HUD IPC publisher or
+  writable guidance shared-memory field was identified.
+- The built-in Sensus navigation is the sole observed producer for the
+  native HUD guidance feed. `IPI_Navi` accepts destinations/route points
+  and initiates Volvo's own route calculation; it does not expose a
+  verified precomputed maneuver type/distance publishing API.
+- `setRouteByCarPlay` selects navigation ownership; it does not import the
+  CarPlay route or publish maneuvers.
+- #52's experimental helper remained silent (step 0, no heartbeat), with
+  nothing shown on the driver display. The maintainer requested that the
+  experiment stay separate until it works in a car.
+
+This is not proof that no other firmware variant could expose an interface,
+but it is sufficient to defer a windshield HUD implementation for this RFC.
+Do not treat the built-in navigation interface or the DIM experiment as a
+supported external HUD publication path.
+
+## Separate candidate: app-controlled DIM rendering
+
+The existing app-controlled instrument-cluster rendering surface is a
+distinct candidate, not the windshield HUD. Reviewers identified this as
+the more plausible architecture in #44. The independent author's
+[experimental hud-live branch](https://github.com/kolsys/SensusCarPlay-Source/tree/hud-live)
+is separate, and its author initially reported it had not been tested in a car.
+This RFC does not propose loading code into DIMManager or changing native
+navigation, warnings, or driver-assistance displays.
+
+- [Reported factory glyph vocabulary](https://github.com/klusekP/SensusCarPlay-Source/pull/44#issuecomment-8288199033)
+  provides useful names for turns, roundabouts, U-turns and arrivals, but
+  neither the numeric symbol values nor the field/slot numbers were verified
+  by that static analysis. Exit/roundabout mappings and direction/drive-side
+  assumptions are hypotheses, not validated instructions.
+- Any separate work should use only a verified app-controlled display
+  surface; display only independently validated mappings. Missing or
+  ambiguous input, unsupported maneuvers, unknown driving side or unverified
+  symbols must suppress guidance rather than synthesize a likely arrow.
+- A host review of the experimental `src/guidance.h` (blob
+  `2394b2deeb0b77bf436446def10eec2273b5ec10`) identified a freshness question:
+  `guiding()` returns true for an active route state without an age check,
+  and `handleNav()` returns on state 0 without clearing cached maneuvers.
+  The fallback can retain route state while a turn-by-turn ownership flag
+  is set. Even if other callers clear state, test these paths directly:
+  a last active message followed by silence, explicit route end, reroute
+  and reuse of an index, disconnect, ownership loss and reconnect.
+  No runtime patch or hardware claim is made here.
+
+## Research gates and verification
+
+1. Confirm the specific vehicle and software variants, including factory
+   HUD presence. Use supported, read-only diagnostics and parked observation.
+2. **Partially evidenced:** validate the receiver input independently.
+   Use sanitized host fixtures for both message families, including missing
+   fields, unknown types, malformed lengths, invalid units, missing distance,
+   index changes and event expiry. Record USB and Wi-Fi, Apple Maps and
+   Google Maps separately; a projected image is not structured guidance.
+3. **Blocked for windshield HUD:** require a supported native provider
+   interface with capability detection, registration, ownership, expiry and
+   relinquishment that cannot interfere with factory navigation or warnings.
+   Do not ship or enable the internal helper to satisfy this gate.
+4. **Separate DIM candidate only:** before proposing any implementation,
+   confirm an app-controlled surface and a verified maneuver mapping.
+   Require explicit opt-in, bounded freshness, immediate clearing on route
+   end/invalid input/ownership loss/disconnect, and no stale distance or
+   maneuver reused after a route or current index changes. Host fixtures
+   should cover cancellation, silence, malformed/unsupported input, timer
+   wrap, route replacement and reconnect. No test should render guessed
+   turn symbols.
+5. Only after host validation and maintainer approval, obtain parked or
+   suitable bench evidence that the relevant hardware and software behave
+   correctly and factory navigation, HUD warnings, road-sign indications and
+   driver-assistance displays remain unaffected. Do not advertise support
+   based on the wireless message count alone.
+
+A useful input-validation report would record only software/IHU variant,
+transport, navigation app, successful identification/subscription, count by
+message type, and whether route end/reconnect clears state. Do not publish
+raw packets, road names, destinations, device identifiers or other
+personal information.
 
 ## Explicit non-goals
 
 No OCR of map pixels, guessed directions, fabricated maneuver messages, CAN
-injection, binary patching, alteration of instrument or warning behavior, or
-unverified native API writes. No runtime code, configuration, HUD overlay or
-change to the shipped application is introduced by this RFC.
+injection, binary patching, alteration of instrument or warning behavior,
+or unverified native API writes. No runtime code, configuration, HUD overlay
+or change to the shipped application is introduced by this RFC.
 
-Keep this proposal in draft pending maintainer feedback and a verified safe
-output path. Do not duplicate the experimental guidance branch.
+Keep this proposal in draft while the windshield output gate is blocked.
+Do not duplicate the experimental guidance branch or represent the DIM
+candidate as a solved windshield HUD feature.
