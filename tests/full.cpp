@@ -26,5 +26,26 @@ int main() {
         only::Away a; assert(!a.look(true,at) && !a.look(false,at+100) && !a.look(false,at+9000) && !a.look(true,at+9500));
         assert(!a.look(false,at+10000) && !a.look(false,at+19000) && a.look(false,at+20100) && a.look(false,at+30000) && !a.look(true,at+31000));
     }
+    for(unsigned t:{1000u,0xfffffff0u}) {
+        ResumeFull r;
+        assert(!r.observe(t,true,false,true));  // initial connection to live tile
+        assert(!r.observe(t+10,true,true,true)); // user opens full
+        assert(!r.observe(t+20,false,true,true)); // transport drops
+        assert(r.observe(t+1000,true,false,true)); // reconnect lands in tile
+        assert(!r.observe(t+1100,true,false,true)); // only once
+        assert(!r.observe(t+1200,true,true,true));
+        assert(!r.observe(t+1300,false,false,true));
+        assert(!r.observe(t+1300+ResumeFull::Window,true,false,true)); // expired
+        r.observe(t+40000,true,true,true); r.observe(t+40001,false,true,true);
+        assert(!r.observe(t+40002,false,false,false)); // hidden/held/settings
+        assert(!r.observe(t+41000,true,false,true));
+        r.observe(t+42000,true,true,true); r.observe(t+42001,false,true,true);
+        assert(!r.observe(t+43000,true,true,true)); // full already restored
+        assert(!r.observe(t+43001,true,false,true)); // deliberate shrink
+        FullScreen f; f.begins(t); f.resume(t); assert(!f.ask(t+500));
+        f.ends(); assert(f.ask(t+500));
+        for(unsigned k=1;k<5;k++) assert(f.ask(t+500+k*2000));
+        assert(!f.ask(t+10500)); // bounded retries
+    }
     puts("OK");
 }

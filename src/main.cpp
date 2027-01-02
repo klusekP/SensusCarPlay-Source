@@ -180,7 +180,7 @@ public:
   void onDid() { whole.ends(); endMove(); ivi.did_done(sysui, 0 /* drawn */); settle = SETTLE; }
   void onFrame() { if (!frames++) ihu_log(L"[host] first frame"); }
   void askFull() { ihu_log(L"[host] asking for full screen, %u", whole.asked); if (sysui) ivi.full_screen(sysui); }
-  void onFull() { whole.touched(GetTickCount()); if (whole.ask(GetTickCount())) askFull(); }
+  void onFull() { resumeRetry=false; whole.touched(GetTickCount()); if (whole.ask(GetTickCount())) askFull(); }
 
   check::Status seen={};
   DWORD readAt=0,changedAt=0;
@@ -274,6 +274,7 @@ public:
   int mainError=0,touchWide=0,soundError=0;
   // CarPlay shall be seen: it was chosen on the driver display (reopen.h), or a phone has come
   unsigned fullSeen=0; DWORD fullAgain=0; bool phone=false;
+  ResumeFull resumeFull; bool resumeRetry=false;
   // "Start with the car". The radio opens an app that was in the fourth tile by itself, and it listens then, too. A receiver
   // that works already is seen within a second.
   DWORD autoAt=0;
@@ -293,6 +294,14 @@ public:
       if(dynamic()) { whole.there(); whole.cameAt=0; }
       else whole.came(now);
     }
+    const bool mayResume=shown && (last.state==FULL || last.state==TILE) &&
+        running==1 && !held() && !settings && !settingsPending && !shared::area->stop;
+    if(resumeRetry && (!mayResume || !with)) { whole.there(); whole.cameAt=0; resumeRetry=false; }
+    else if(resumeRetry && (last.state==FULL || !whole.left)) resumeRetry=false;
+    if(resumeFull.observe(now,with,last.state==FULL,mayResume)) {
+      ihu_log(L"[host] resuming full screen after a short connection break");
+      whole.resume(now); resumeRetry=true;
+    }
     const unsigned request=__atomic_exchange_n(&shared::area->viewRequest,0u,__ATOMIC_ACQ_REL);
     if(request && shown && with && !held()) {
       settingsPending=request==shared::OpenSettings;
@@ -308,6 +317,7 @@ public:
     const unsigned asks=shared::area->wantFull;
     if(asks!=fullSeen) {
       fullSeen=asks;
+      resumeRetry=false; // explicit driver-display choice takes priority
       allow(true);
       ihu_log(L"[host] CarPlay shall come forward, state %u",last.state);
       if(last.state==TILE) whole.touched(now); else if(last.state!=FULL) { askFull(); fullAgain=(now+1200)|1; }
@@ -351,6 +361,7 @@ public:
       if(what==action::EnableMapOnly) boot::put(file,1); else DeleteFileW(file);
       mapOnly=boot::there(file);
       whole.there(); whole.cameAt=0; fullAgain=0;          // what is still being asked for by itself
+      resumeFull.cancel(); resumeRetry=false;
       ihu_log(L"[host] CarPlay on the driver display only: %s",mapOnly ? L"on" : L"off");
       set("mapOnly",mapOnly); allow(false);
       return;
@@ -515,7 +526,11 @@ private:
     if (shown && l.state == TILE && !dynamic() && !held()) whole.opened(GetTickCount()); else whole.there();
     set("activePane", shown);
     ihu_log(shown ? L"[host] shown" : L"[host] hidden");
-    if (!shown) { view->as<QWindow>()->hide(); return; }
+    if (!shown) {
+      resumeFull.cancel();
+      if(resumeRetry) { whole.there(); whole.cameAt=0; resumeRetry=false; }
+      view->as<QWindow>()->hide(); return;
+    }
     view->as<QWindow>()->show();
     view->as<QWindow>()->requestActivate();
   }

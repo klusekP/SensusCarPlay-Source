@@ -8,6 +8,9 @@ struct FullScreen {
     void opened(unsigned now) { left=Opened; at=now+First; asked=0; }
     // A touch is never kept waiting: the car does not always say that a move is over
     void touched(unsigned now) { left=Touched; at=now; asked=0; moving=false; }
+    // Restore a previously full, still-visible CarPlay session. Respect the
+    // radio's current move instead of overriding it as an explicit tap does.
+    void resume(unsigned now) { left=Touched; at=now+First; asked=0; cameAt=0; }
     // A phone has come. The radio then often puts the app back into its tile by itself, which looks like Home (seen in the car)
     unsigned cameAt=0;
     void came(unsigned now) { cameAt=now|1; }
@@ -22,5 +25,26 @@ struct FullScreen {
         if(!left || moving || (int)(now-at)<0) return false;
         --left; ++asked; at=now+Again;
         return true;
+    }
+};
+
+// Remember the user's full-screen layout only while this app stays visible.
+// No request on the initial connection, an uninterrupted live tile, a hidden
+// window, settings, or "Driver display only". No persisted preference that
+// might bring the app over the driver's next chosen view at ignition time.
+struct ResumeFull {
+    enum : unsigned { Window=30000 };
+    bool live=false, full=false, pending=false;
+    unsigned lostAt=0;
+
+    void cancel() { live=full=pending=false; }
+    bool observe(unsigned now,bool connected,bool whole,bool allowed) {
+        if(!allowed) { cancel(); return false; }
+        if(live && !connected && full) { pending=true; lostAt=now; }
+        if(pending && now-lostAt>=Window) pending=false;
+        const bool restore=pending && connected && !whole;
+        if(connected) pending=false; // full already, or one bounded request
+        live=connected; full=connected && whole;
+        return restore;
     }
 };
