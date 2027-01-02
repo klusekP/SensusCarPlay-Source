@@ -106,8 +106,12 @@ static HANDLE alone() {
     for(int i=0;;i++) {
         SetLastError(0);
         HANDLE only=CreateMutexW(0,FALSE,L"SensusCarPlayReceiverRun");
-        if(GetLastError()!=183) return only ? only : INVALID_HANDLE_VALUE;
-        if(only) CloseHandle(only);
+        if(GetLastError()!=183) {
+            if(only && only!=INVALID_HANDLE_VALUE) return only;
+            ihu_log(L"[receiver] cannot obtain the singleton, error %u",GetLastError());
+            return 0;
+        }
+        if(only && only!=INVALID_HANDLE_VALUE) CloseHandle(only);
         if(i==30) return 0;
         Sleep(100);
     }
@@ -128,6 +132,23 @@ static int mend() {
     ihu_log_end();
     CloseHandle(only);
     return 0;
+}
+// Closing a thread handle does not stop the thread. Never tear down an API
+// that a still-running worker may use, or unlock the receiver for a replacement.
+static void joinWorker(HANDLE h,const wchar_t *name,unsigned patience,bool source=false) {
+    if(!h) return;
+    unsigned began=GetTickCount();
+    bool warned=false;
+    for(;;) {
+        if(source) shared::area->source=quiet::source;
+        if(!WaitForSingleObject(h,50)) break;
+        if(!warned && GetTickCount()-began>=patience) {
+            ihu_log(L"[receiver] %s is slow to stop; waiting before releasing resources",name);
+            warned=true;
+        }
+        Sleep(50); // also avoids spinning if WaitForSingleObject fails
+    }
+    CloseHandle(h);
 }
 static int work(bool byRadio) {
     static wchar_t file[320];
@@ -219,21 +240,30 @@ static int work(bool byRadio) {
             shared::area->status=status;
         }
         if(!leave) ihu_log(L"[receiver] stopped by the app");
-        finder::stop=call::stop=over=1; route::over=1; quiet::shown=0; wheel::over=present::over=1;
+        finder::stop=call::stop=over=1; route::over=1; wheel::over=present::over=1;
+        quiet::wanted=quiet::shown=0; quiet::here=1; // do not ask the phone to start while stopping
+        present::wanted=0;
         session::finish();
+        shared::area->status=status; // let the window see the ended session even if a worker is slow
         if(!dim::finished) dim::finished=1;
+        // Remove the dynamic firewall rules as soon as their last worker has
+        // stopped, even if another native worker is slow to finish.
+        joinWorker(thread[0],L"discovery",8000);
+        wall::close();
         // The radio gets its source back while quiet.h still tells which one plays.
-        if(way) { for(unsigned t=GetTickCount();GetTickCount()-t<4000 && WaitForSingleObject(way,50);) shared::area->source=quiet::source; CloseHandle(way); }
-        if(listen) { WaitForSingleObject(listen,1000); CloseHandle(listen); }
-        if(told) { if(WaitForSingleObject(told,3000)) ihu_log(L"[present] the radio does not answer"); CloseHandle(told); }
+        joinWorker(way,L"route",4000,true);
+        joinWorker(listen,L"wheel",1000);
+        joinWorker(told,L"present",3000);
         // While quiet.h still has the radio's functions open
         under::over=1;
-        if(below) { if(WaitForSingleObject(below,5000)) ihu_log(L"[under] it does not end"); CloseHandle(below); }
+        joinWorker(below,L"under",5000);
         quiet::over=1;
-        // The display first: it is wiped before anything else goes.
-        for(int i=3;i>=0;i--) if(thread[i]) { if(WaitForSingleObject(thread[i],8000)) ihu_log(L"[receiver] thread %d does not end",i); CloseHandle(thread[i]); }
-        wall::close();
+        // The display first: it is wiped before the decoder and network go.
+        joinWorker(thread[2],L"display",8000);
+        joinWorker(thread[1],L"decoder",8000);
+        joinWorker(thread[3],L"radio",8000);
     }
+    sock::finish(); // on startup failure too; no worker can still use Winsock
     ihu_log(L"[receiver] end: problem %u, wall %x, shown %x, phone %u, asked %u, joined %u, paired %u, verified %u, chip %x",
             status.problem,status.wall,status.shown,status.phone,status.asked,status.joined,status.paired,status.verified,status.chip);
     ihu_log(L"[receiver] sessions %u, second screen %u, live %u, events %u, main %u (%u x %u), map %u (%u x %u), broken %u, sound %u",

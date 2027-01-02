@@ -67,12 +67,18 @@ static inline unsigned theme() { return __atomic_load_n(&area->theme,__ATOMIC_AC
 #ifndef TEST
 static bool open() {
     if(area) return true;
-    HANDLE lib=LoadLibraryW(L"coredll.dll");
+    static HANDLE lib;
+    if(!lib) lib=LoadLibraryW(L"coredll.dll");
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
     HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea32");
-    if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
+    if(h && h!=INVALID_HANDLE_VALUE) {
+        area=(Area*)map(h,6,0,0,sizeof(Area));
+        // Keep a successful mapping alive for the whole process (also while
+        // it waits for the radio). A failed map must not retain a handle.
+        if(!area) CloseHandle(h);
+    }
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;
 }

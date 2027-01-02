@@ -22,6 +22,7 @@ static void setPort(Address &a,unsigned port) { a.b[2]=(unsigned char)(port>>8);
 #ifdef HOST
 static int fault() { return errno; }
 static bool start() { return true; }
+static void finish() {}
 static S raw(bool udp) { return ::socket(four?AF_INET:AF_INET6,udp?SOCK_DGRAM:SOCK_STREAM,0); }
 #ifdef __APPLE__
 static Address any() { Address a={}; a.b[0]=(unsigned char)size(); a.b[1]=four?AF_INET:AF_INET6; return a; }
@@ -53,6 +54,7 @@ static int wait(const S *list,unsigned count,unsigned char *ready,unsigned ms) {
 #else
 static struct {
     int (*startup)(WORD,void*);
+    int (*cleanup)();
     unsigned (*open)(int,int,int);
     int (*bind)(unsigned,const void*,int);
     int (*listen)(unsigned,int);
@@ -70,19 +72,23 @@ static struct {
     int (*state)(unsigned,int,int,void*,int*);
 } api;
 static int fault() { return api.error ? api.error() : 0; }
+static bool started;
 static bool start() {
+    if(started) return true;
     static unsigned char data[1024];
-    HANDLE w=LoadLibraryW(L"ws2.dll");
+    static HANDLE w;
+    if(!w) w=LoadLibraryW(L"ws2.dll");
     const struct { void **to; const wchar_t *name; } want[]={
-        {(void**)&api.startup,L"WSAStartup"},{(void**)&api.open,L"socket"},{(void**)&api.bind,L"bind"},{(void**)&api.listen,L"listen"},
+        {(void**)&api.startup,L"WSAStartup"},{(void**)&api.cleanup,L"WSACleanup"},{(void**)&api.open,L"socket"},{(void**)&api.bind,L"bind"},{(void**)&api.listen,L"listen"},
         {(void**)&api.accept,L"accept"},{(void**)&api.connect,L"connect"},{(void**)&api.recv,L"recv"},{(void**)&api.send,L"send"},
         {(void**)&api.from,L"recvfrom"},{(void**)&api.to,L"sendto"},{(void**)&api.close,L"closesocket"},{(void**)&api.select,L"select"},
         {(void**)&api.control,L"ioctlsocket"},{(void**)&api.option,L"setsockopt"},{(void**)&api.error,L"WSAGetLastError"},{(void**)&api.state,L"getsockopt"}};
     for(auto &f:want) if(!w || !(*f.to=GetProcAddressW(w,f.name))) { ihu_log(L"[net] ws2.dll has no %s",f.name); return false; }
     const int e=api.startup(0x0202,data);
     if(e) ihu_log(L"[net] sockets: %d",e);
-    return !e;
+    return started=!e;
 }
+static void finish() { if(started) { api.cleanup(); started=false; } }
 static S raw(bool udp) { return (S)api.open(four?2:23,udp?2:1,udp?17:6); }
 static Address any() { Address a={}; a.b[0]=four?2:23; return a; }
 static void close(S s) { if(s!=None) api.close((unsigned)s); }

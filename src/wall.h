@@ -48,7 +48,8 @@ static unsigned rule(const Guid &layer,unsigned protocol,bool local,unsigned fir
 }
 static bool lets;                                         // our own rules are in force: only then others may be stopped
 static unsigned open() {
-    HANDLE d=LoadLibraryW(L"fwpuclnt.dll");
+    static HANDLE d;
+    if(!d) d=LoadLibraryW(L"fwpuclnt.dll");
     DWORD (*start)(const wchar_t*,unsigned,void*,const Session*,HANDLE*)=0;
     DWORD (*addLayer)(HANDLE,const Layer*,void*)=0;
     if(d) {
@@ -63,7 +64,12 @@ static unsigned open() {
     const unsigned t=GetTickCount();
     ours.b=(unsigned short)t; ours.c=(unsigned short)(t>>16);
     l.key=ours; l.weight=0xffff;
-    return addLayer(engine,&l,0);
+    e=addLayer(engine,&l,0);
+    if(e) {
+        // Do not keep a half-open dynamic session or prevent the caller retrying.
+        if(!closeEngine(engine)) engine=0; lets=false;
+    }
+    return e;
 }
-static void close() { if(engine) closeEngine(engine); engine=0; }
+static void close() { if(engine) closeEngine(engine); engine=0; lets=false; }
 }

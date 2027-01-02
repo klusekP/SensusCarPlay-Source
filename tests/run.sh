@@ -24,7 +24,7 @@ run voice-cleanup "$T/voice" cleanup
 run voice-notice "$T/voice" notice
 run voice-separate "$T/voice" separate
 run voice-end "$T/voice" end
-for way in programs yes no silent lost slow mend; do run receiver-$way "$T/receiver" $way; done
+for way in programs yes no silent lost slow mend lifecycle; do run receiver-$way "$T/receiver" $way; done
 run phone "$P" tests/phone.py "$T/host" "$T"
 run preview "$P" preview.py --test
 run thumb "$P" tests/thumb.py "$T/thumb" "$T"
