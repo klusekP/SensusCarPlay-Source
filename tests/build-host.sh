@@ -9,6 +9,7 @@ clang $F -g -fsanitize=address,undefined -c src/crypto.c -o "$T/crypto.o"
 clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefined -Itests/fake tests/host.cpp "$T/crypto.o" "$T"/br/*.o -o "$T/host" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/receiver.cpp "$T/crypto.o" "$T"/br/*.o -o "$T/receiver" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/decoder.cpp -o "$T/decoder" & ids+=($!)
+clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/dtd.cpp -o "$T/dtd" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/voice.cpp -o "$T/voice" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/plane.cpp -o "$T/plane" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/quiet.cpp -o "$T/quiet" & ids+=($!)

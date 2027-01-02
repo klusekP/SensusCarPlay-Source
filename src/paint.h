@@ -4,15 +4,22 @@
 namespace hw {
 // Called only by the direct afterRendering connection. Repaint the last
 // texture even between decoder callbacks since Qt clears its framebuffer.
-static Counter animate,willAt,redraw,blockTouch;
+static Counter videoGeneration,animate,willAt,redraw,blockTouch;
 static Rect where;                                       // of the picture, from the lower left corner
 static Counter broken,tile,across;                       // across: how much of the width is shown (shared.h)
 static U paint(bool show) {
+    static U cachedGeneration;
+    const U current=shared::generation();
+    if(layer::transparent.get() && layer::active.get() && layer::want.get() && !motion.ready.get()) return 0;
     static Animation animation;
     static U program, packedProgram, tex[2][2], width, height;
     static bool allocated[2],cached;
+    if(cachedGeneration!=current) {
+        cachedGeneration=current;
+        width=0; cached=false; animation={}; blockTouch.put(0);
+    }
     redraw.put(0);
-    bool playing=motion.active.get() && motion.takes.get() && !broken.get();
+    bool playing=videoGeneration.get()==current && motion.active.get() && motion.takes.get() && !broken.get();
     if(!playing) blockTouch.put(0);
     if(!program && (!playing || !motion.ready.get())) return 0;
     static HANDLE lib=LoadLibraryW(L"libGLESv2.dll");
@@ -102,6 +109,7 @@ static U paint(bool show) {
     const bool upload=fresh || motion.claim(Motion::Retained,Motion::Drawing);
     if(!upload && (!width || !cached)) return 0;
     const U vw=upload?motion.vw:width,vh=upload?motion.vh:height;
+    const bool cover=fresh && motion.cover;
     const U texture=0xDE1, array=0x8892, unit=0x84C0;
     int viewport[4],prev,active,bound[2],buffer,align;
     GetIntegerv(0xBA2,viewport); GetIntegerv(0x8B8D,&prev);
@@ -123,6 +131,7 @@ static U paint(bool show) {
     if(width!=vw || height!=vh) { animation={}; allocated[0]=allocated[1]=cached=false; }
     width=vw; height=vh;
     animation.step(animate.get() ? target : 0,shared::tag(),fresh ? motion.outputTag : 0,fresh,will,now);
+    if(cover && animation.tag[animation.front]==motion.outputTag) animation.upload=true;
     blockTouch.put(animation.hold || animation.blend);
     redraw.put(animation.again);
     auto direct=[&]() -> bool {
@@ -282,7 +291,9 @@ static U paint(bool show) {
     Viewport(viewport[0],viewport[1],viewport[2],viewport[3]);
     if(upload) motion.ready.put(imported ? Motion::Retained : Motion::Empty);
     if(error) return error;
-    if(fresh && show && animation.upload && !animation.hold) motion.drawn.put(motion.drawn.get()+1);
+    if(fresh && show && animation.upload && (!animation.hold || cover)) {
+        motion.drawn.put(motion.drawn.get()+1);
+    }
     return 0;
 }
 }

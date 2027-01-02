@@ -1,5 +1,6 @@
 # What the host takes from the unit's Qt 5.1 DLLs (MSVC export names), for ihu-cxximports.py.
 @dll Qt5Core.dll
+?activate@QMetaObject@@SAXPAVQObject@@PBU1@HPAPAX@Z
 ?installEventFilter@QObject@@QAAXPAV1@@Z
 ?type@QEvent@@QBA?AW4Type@1@XZ
 ??1QString@@QAA@XZ

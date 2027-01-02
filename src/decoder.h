@@ -36,6 +36,7 @@ struct Rect { int x,y,w,h; };
 // Exchange one NV12 picture. Only the centre screen may borrow an OMX buffer.
 struct Motion {
     enum : U { Width=912,Height=1024 };
+    bool cover;
     U inputTag,outputTag;
     U vw,vh;                                              // changed only while nothing is drawn
     Counter active,takes,ready,decoded,drawn,skipped,sent;    // takes: somebody draws
@@ -50,6 +51,14 @@ struct Motion {
     bool claim(U from,U to) {
         return __atomic_compare_exchange_n(&ready.value,&from,to,false,__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE);
     }
+    // Only the centre screen installs a callback. One queued update covers
+    // all pictures published before the window thread gets to it.
+    void (*notify)();
+    Counter queued;
+    void fresh() {
+        ready.put(Fresh);
+        if(notify && !__atomic_exchange_n(&queued.value,1u,__ATOMIC_ACQ_REL)) notify();
+    }
     void drain() {
         while(ready.get() && !claim(Fresh,Empty) && !claim(Retained,Empty)) Sleep(1);
     }
@@ -61,7 +70,8 @@ struct Motion {
             else copyAligned(dst,row,vw);
         }
     }
-    bool publish(Buffer *b,U stride,U rows,bool borrow) {
+    bool publish(Buffer *b,U stride,U rows,bool borrow,bool snapshot=false) {
+        cover=snapshot;
         if(!b->data || stride<vw || rows<vh || stride>4096 || rows>4096 || b->offset>b->capacity || b->length>b->capacity-b->offset || b->length<stride*(rows+vh/2)) return false;
         const Byte *src=b->data+b->offset;
         frame={src,src+stride*rows,stride,rows};
@@ -71,11 +81,18 @@ struct Motion {
             pack();
             frame={};
         }
-        ready.put(Fresh);
+        fresh();
         return true;
     }
 };
 static Motion motion;
+#include "video_layer.h"
+struct Output {
+    bool (*push)(Buffer*,U,U);
+    bool (*stop)();
+    U (*recycle)(Component*,U);
+};
+static Output display;
 // Where the pictures come from. peek: the next one or null; w and h when it says its size,
 // begin when the decoder is to start with it. want: a picture that needs no other, please.
 struct Source { bool (*over)(); bool (*paused)(); const Byte *(*peek)(U &n,U &w,U &h,bool begin); void (*pop)(); void (*want)(); void (*clearImages)()=nullptr; };
@@ -106,6 +123,7 @@ static U play(Component *c,U port[][24]) {
     while(!source.over() && !source.paused()) {
         if(fault.get()) return fault.get();
         U err;
+        if(display.recycle && (err=display.recycle(c,port[1][4]))) return err;
         if(!source.clearImages && !motion.takes.get()) motion.ready.put(0);
         // Only the newest picture is of use when the screen is slower. It is kept until the
         // screen has taken the one before, so a still image always ends on the last one.
@@ -134,15 +152,23 @@ static U play(Component *c,U port[][24]) {
             if(retained && motion.outputTag && motion.outputTag!=tag) {
                 motion.pack();
                 motion.frame={};
-                motion.ready.put(Motion::Fresh);
+                motion.cover=true; motion.fresh();
             }
             if((err=give(c,lent))) return err;
             lent=0;
         }
         if(held && !lent && !motion.ready.get()) {
             motion.outputTag=tag;
-            if(!motion.publish(held,port[1][14],port[1][15],borrow)) return 131;
-            if(motion.frame.y) lent=held;
+            if(display.push && display.push(held,port[1][14],port[1][15])) {
+                // The renderer owns this outstanding slot until its last Release.
+                // Recheck all slots, as this call may have freed an earlier one.
+                if((err=display.recycle(c,port[1][4]))) return err;
+            } else if(display.push && layer::active.get() && layer::want.get()) {
+                // A stale layout must never be shown in the new plane.
+                if((err=give(c,held))) return err;
+            }
+            else if(!motion.publish(held,port[1][14],port[1][15],borrow)) return 131;
+            else if(motion.frame.y) lent=held;
             else if((err=give(c,held))) return err;
             held=0;
         }
@@ -169,10 +195,44 @@ static U play(Component *c,U port[][24]) {
     }
     return 0;
 }
+// Renesas VIDEO.REORDER can hold a centre-screen picture until the next
+// input. Leave the map and decoders with an unknown setting alone.
+static bool keepReorder;                                  // decoder thread only
+static bool disableReorder(Component *c,U output) {
+    if(!source.clearImages || keepReorder) return false;
+    const U index=0x7f004000;
+    U p[]={16,0,output,0};
+    if(c->get(c,index,p) || p[3]!=1) return false;
+    p[3]=0;
+    if(c->set(c,index,p)) return false;
+    p[3]=~0u;
+    if(c->get(c,index,p) || p[3]) ihu_log(L"[decoder] could not confirm REORDER off");
+    return true;                                         // accepted, even if we cannot read it back
+}
+// Set nBufferCountActual last, after format and REORDER negotiation, while
+// still Loaded. Only the centre display installs the native output.
+static constexpr U ExtraOutputs=3;
+static U configureOutputs(Component *c,U *p) {
+    const U index=0x02000001;
+    const U old=p[4],minimum=p[5];
+    if(!minimum || minimum>32-ExtraOutputs) {
+        ihu_log(L"[video] OMX invalid minimum=%u",minimum);
+        return 141;
+    }
+    const U requested=minimum+ExtraOutputs;
+    if(old>=requested) return 0;
+    p[4]=requested;
+    const U rc=c->set(c,index,p);
+    p[4]=0; // require an actual readback
+    const U read=c->get(c,index,p);
+    if(rc || read) return rc?rc:read;
+    return p[4]==requested?0:141;
+}
 struct Session {
     Component *c;
     U port[2][24], first;
     Buffer *buffers[2][32];
+    bool changedReorder;
     U decode(U w,U h) {
         phase.put(2);
         U info[4]={16,0,0,0};
@@ -190,11 +250,24 @@ struct Session {
         c->set(c,0x04000001,format);
         U unit[]={16,0,first,0};
         if(!c->get(c,0x7f005000,unit)) { unit[3]=0; c->set(c,0x7f005000,unit); }
-        for(auto &p:port) {
+        changedReorder=disableReorder(c,first+1);
+        for(U i=0;i<2;++i) {
+            U *p=port[i];
             if((err=c->get(c,0x02000001,p))) return err;
+            if(display.push && i==1 && (err=configureOutputs(c,p))) {
+                // Refused extra buffers: keep the actual port and use Qt.
+                display={};
+                layer::want.put(0);
+                if((err=c->get(c,0x02000001,p))) return err;
+                ihu_log(L"[video] native buffer count unavailable, using Qt");
+            }
             if(!p[4] || p[4]>32 || !p[6] || p[6]>16777216/p[4]) return 104;
         }
         if(port[1][20]!=0x15) return 105;
+        if(source.clearImages) {
+            layer::enabled.put(display.push!=nullptr);
+            layer::config.put(layer::config.get()+1);
+        }
         phase.put(3);
         if((err=c->command(c,0,2,0))) return err;
         for(U i=0;i<2;i++) for(U k=0;k<port[i][4];k++) {
@@ -238,6 +311,11 @@ static U attempt() {
     code=open(&s.c,"OMX.RENESAS.VIDEO.DECODER.H264",0,&callbacks);
     if(!code && s.c) {
         code=s.decode(motion.vw,motion.vh);
+        if(display.stop && !display.stop()) return 114;
+        if(code && s.changedReorder) {
+            keepReorder=true;
+            ihu_log(L"[decoder] leaving REORDER at its default on retry");
+        }
         if(source.clearImages) { motion.drain(); source.clearImages(); } // before OMX frees the buffers
         if(!s.close() || release(s.c)) return 114;
     } else if(!code) code=115;

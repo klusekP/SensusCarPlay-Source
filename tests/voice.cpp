@@ -12,7 +12,13 @@ void Sleep(DWORD ms) { const auto end=std::chrono::steady_clock::now()+std::chro
 static std::mutex m; static std::wstring said;
 void ihu_log(const wchar_t *f,...) { wchar_t b[300]; std::wstring s(f); for(size_t i;(i=s.find(L"%s"))!=s.npos;) s.replace(i,2,L"%ls"); va_list v; va_start(v,f); vswprintf(b,300,s.c_str(),v); va_end(v); std::lock_guard<std::mutex> l(m); said+=b; said+=L'\n'; wprintf(L"%ls\n",b); }
 DWORD GetLastError() { return 0; } BOOL CloseHandle(HANDLE) { return 1; }
-HANDLE CreateThread(void*,DWORD,DWORD(*f)(void*),void *a,DWORD,DWORD*) { std::thread(f,a).detach(); return (HANDLE)1; }
+HANDLE CreateThread(void*,DWORD,DWORD(*f)(void*),void *a,DWORD,DWORD*) {
+    if(f==voice::run || f==voice::listen || f==lent::work) return new std::thread(f,a);
+    std::thread(f,a).detach(); return (HANDLE)1;
+}
+DWORD WaitForSingleObject(HANDLE h,DWORD) {
+    auto t=(std::thread*)h; t->join(); delete t; return 0;
+}
 using namespace voice; static std::atomic<bool> grant{true},grantInfo{true}; static std::atomic<int> asks,stops,infoAsks,opens[8];
 static void tell(int n,int a) { ((void(*)(void*,int))((void*const*)listener[0])[n])(0,a); }
 static void *it() { return (void*)1; } static unsigned char o_listen(void*,const void *p) { assert(p==listener); return 1; } static int o_prio(void*) { return 0; }
@@ -224,6 +230,15 @@ int main(int n,char **v_) {
     separate=n>1 && !strcmp(v_[1],"separate");
     restartAfterStop=n>1 && !strcmp(v_[1],"media-restart");
     area=new shared::Area(); if(n>1 && !strcmp(v_[1],"end")) { radio=true; area->borrowed=lent::Phone; area->soundError=2; } std::thread(player).detach(); std::thread(recorder).detach(); begin(); while(!area->soundReady) Sleep(10);
+    if(n>1 && !strcmp(v_[1],"shutdown")) {
+        radio=true;
+        assert(lent::start(lent::Other));
+        assert(area->borrowed);
+        voice::shutdown();
+        voice::finish();
+        assert(!area->soundReady && !area->borrowed && !area->stop);
+        return 0;
+    }
     if(separate) separateTest();
     if(restartAfterStop) mediaRestartTest();
     if(n>1 && !strcmp(v_[1],"media")) mediaTest();

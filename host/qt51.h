@@ -5,11 +5,11 @@
 #pragma once
 #include <ihu/ihu.h>
 typedef unsigned short ushort_t;
-class QEvent { public: enum Type { KeyPress = 6, KeyRelease = 7 }; Type type() const; };
+class QEvent { public: enum Type { KeyPress = 6, KeyRelease = 7, Show = 17, Hide = 18, WindowActivate = 24, WindowDeactivate = 25 }; Type type() const; };
 class QKeyEvent { public: int key() const; bool isAutoRepeat() const; };
 class QChildEvent; class QMetaMethod; class QObject; class QMessageLogContext;
 namespace Qt {
-enum ConnectionType { AutoConnection, DirectConnection };
+enum ConnectionType { AutoConnection, DirectConnection, QueuedConnection };
 enum TimerType { PreciseTimer, CoarseTimer };
 enum GlobalColor { transparent = 19 };
 }
@@ -27,6 +27,7 @@ class QColor { public: QColor(Qt::GlobalColor c); char d[16]; };
 struct QByteArrayData { int ref, size; unsigned alloc; int offset; };
 
 struct QMetaObject {
+  static void activate(QObject *, const QMetaObject *, int, void **);
   enum Call { InvokeMetaMethod };
   class Connection { public: ~Connection(); void *d; };
   const QMetaObject *superdata;

@@ -3,6 +3,7 @@ import "actions.js" as Action
 
 Item {
     id: root
+    property int dtdVisible: 0
     width: 768; height: 1024
     property int placeX: 0
     property int placeY: 0
@@ -177,9 +178,9 @@ Item {
         visible: activePane || !nativeHost
         x: placeX; y: placeY
         width: placeWidth || root.width; height: placeHeight || root.height
-        color: !big && banner && !tileVideo ? "#17171d" : "#09090b"; radius: !big && banner ? 26 : 0; clip: true
+        color: dtdVisible ? "transparent" : !big && banner && !tileVideo ? "#17171d" : "#09090b"; radius: !big && banner ? 26 : 0; clip: true
         Item {
-            visible: big
+            visible: big && !dtdVisible
             width: parent.width; height: 100
             Image { visible: !settings; x: 22; y: 10; width: 80; height: 80; source: "logo.png" }
             Text {
@@ -224,7 +225,7 @@ Item {
             }
         }
         Item {
-            visible: big && page===0
+            visible: big && page===0 && !dtdVisible
             anchors.fill: parent
             Image {
                 id: illustration
@@ -541,8 +542,8 @@ Item {
             objectName: "carplay"
             x: Math.floor((parent.width-width)/2); y: tileVideo ? videoY : 0
             width: tileVideo ? videoWidth : parent.width; height: tileVideo ? videoHeight : parent.height
-            visible: !!playing && !settings && (big || !!tileVideo); z: 1; color: "black"
-            Text { visible: !resizeEnabled || !mainPictures; anchors.centerIn: parent; font.pixelSize: 26; color: secondary; text: "Waiting for CarPlay…" }
+            visible: !!playing && !settings && (big || !!tileVideo); z: 1; color: dtdVisible ? "transparent" : "black"
+            Text { visible: !dtdVisible && (!resizeEnabled || !mainPictures); anchors.centerIn: parent; font.pixelSize: 26; color: secondary; text: "Waiting for CarPlay…" }
             // As Qt 5.1 has it. It says nothing of a finger that leaves while there are more than maximumTouchPoints,
             // so let them all in and choose here which two go to the phone.
             MultiPointTouchArea {

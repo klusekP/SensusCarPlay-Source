@@ -22,6 +22,7 @@ static wchar_t g_dir[260], g_base[260];                  /* "\HDD3\Qt\0x000000E7
 #include "shared.h"
 #include "decoder.h"
 #include "paint.h"
+#include "dtd_worker.h"
 #include "input.h"
 #include "export.h"
 #include "live.h"
@@ -89,12 +90,22 @@ static hw::Counter watching;                             // the phone is visible
 alignas(8) static unsigned char work[projection::LiveInput::Room+projection::Queue::Capacity];
 static projection::LiveInput input(work);
 static bool resumed=true;
-static bool never() { return false; }
-static bool mainPaused() { if(hw::motion.takes.get()) return false; resumed=true; return true; }
+static HANDLE decoderThread;
+static hw::Counter exiting;
+static bool closing() { return exiting.get()!=0; }
+static bool mainPaused() {
+  if(hw::motion.takes.get() && (resumed || hw::videoGeneration.get()==shared::generation())) return false;
+  resumed=true;
+  return true;
+}
 static void mainWant() { shared::area->wantMain=1; }
 static const hw::Byte *mainPeek(hw::U &n,hw::U &w,hw::U &h,bool) {
-  if(resumed) { resumed=false; input.attach(shared::area); mainWant(); }
-  if(!input.step(GetTickCount())) return 0;
+  if(resumed) {
+    hw::videoGeneration.put(shared::generation());
+    input.attach(shared::area);
+    resumed=false; mainWant();
+  }
+  if(!input.step(GetTickCount(),true) || hw::videoGeneration.get()!=shared::generation()) return 0;
   hw::motion.inputTag=input.queue.tag;
   n=input.size;
   if(projection::inspect(input.data,n).mask&projection::NalSps) { w=(unsigned)input.w; h=(unsigned)input.h; }
@@ -103,9 +114,11 @@ static const hw::Byte *mainPeek(hw::U &n,hw::U &w,hw::U &h,bool) {
 static void mainPop() { input.prepared=false; }
 static void startDecoder() {
   hw::ended.put(0); hw::broken.put(0); resumed=true;
-  hw::source={never,mainPaused,mainPeek,mainPop,mainWant,hw::native::clear};
-  HANDLE h=CreateThread(0,0,hw::run,0,0,0);
-  if(h) CloseHandle(h); else { ihu_log(L"[host] no thread for the decoder, error %u",GetLastError()); hw::ended.put(0x10000|116); }
+  if(!hw::motion.copyOnly.get()) hw::display={hw::worker::submit,hw::worker::finish,hw::worker::recycle};
+  hw::source={closing,mainPaused,mainPeek,mainPop,mainWant,hw::native::clear};
+  if(decoderThread) CloseHandle(decoderThread); // previous run already reported ended
+  decoderThread=CreateThread(0,0,hw::run,0,0,0);
+  if(!decoderThread) { ihu_log(L"[host] no thread for the decoder, error %u",GetLastError()); hw::ended.put(0x10000|116); }
 }
 
 // The report goes to the stick on a thread of its own: a slow stick would hold up the window, which also has to answer the radio
@@ -122,16 +135,17 @@ static bool start() {
 }
 /* ---- the object that gets Qt's signals ---- */
 
-// Qt 5.1 metadata: last two slots take an int and no arguments respectively.
-#define NAMES "TileShell\0onWill\0\0onDid\0onFrame\0onFull\0onProbe\0onDraw"
-#define ENTRY(i, at, n) { -1, n, 0, 8 * 16 - i * 16 + at }
-static const struct { QByteArrayData d[8]; char s[sizeof NAMES]; } tile_strings = {
-  { ENTRY(0,0,9), ENTRY(1,10,6), ENTRY(2,17,0), ENTRY(3,18,5), ENTRY(4,24,7), ENTRY(5,32,6), ENTRY(6,39,7), ENTRY(7,47,6) }, NAMES };
+// Qt 5.1 metadata: fresh() is the signal, only onProbe takes an argument.
+#define NAMES "TileShell\0onWill\0\0onDid\0onFrame\0onFull\0onProbe\0onDraw\0fresh\0onFresh"
+#define ENTRY(i, at, n) { -1, n, 0, 10 * 16 - i * 16 + at }
+static const struct { QByteArrayData d[10]; char s[sizeof NAMES]; } tile_strings = {
+  { ENTRY(0,0,9), ENTRY(1,10,6), ENTRY(2,17,0), ENTRY(3,18,5), ENTRY(4,24,7), ENTRY(5,32,6),
+    ENTRY(6,39,7), ENTRY(7,47,6), ENTRY(8,54,5), ENTRY(9,60,7) }, NAMES };
 static const unsigned tile_data[] = {
-  7,0,0,0,6,14,0,0,0,0,0,0,0,0,
-  1,0,44,2,0x0a, 3,0,45,2,0x0a, 4,0,46,2,0x0a, 5,0,47,2,0x0a,
-  6,1,48,2,0x0a, 7,0,51,2,0x0a,
-  43,43,43,43,43,2,2,43,0 };
+  7,0,0,0,8,14,0,0,0,0,0,0,0,1,
+  8,0,54,2,0x06, 1,0,55,2,0x0a, 3,0,56,2,0x0a, 4,0,57,2,0x0a,
+  5,0,58,2,0x0a, 6,1,59,2,0x0a, 7,0,62,2,0x0a, 9,0,63,2,0x0a,
+  43,43,43,43,43,43,2,2,43,43,0 };
 static void tile_metacall(QObject *o, QMetaObject::Call c, int id, void **a);
 extern const QMetaObject *const object_meta __asm__("__imp_?staticMetaObject@QObject@@2UQMetaObject@@B");
 static QMetaObject tile_meta = { 0, &tile_strings, tile_data, tile_metacall, 0, 0 };
@@ -145,7 +159,7 @@ public:
   int qt_metacall(QMetaObject::Call c, int id, void **a) override
   {
     id = QObject::qt_metacall(c, id, a);
-    if (id >= 0 && c == QMetaObject::InvokeMetaMethod) { if (id < 6) tile_metacall(this, c, id, a); id -= 6; }
+    if (id >= 0 && c == QMetaObject::InvokeMetaMethod) { if (id < 8) tile_metacall(this, c, id, a); id -= 8; }
     return id;
   }
 
@@ -154,6 +168,11 @@ public:
   int pressed=0; unsigned keysLogged=0;
   bool eventFilter(QObject *,QEvent *e) override {
     const int type=e->type();
+    if(type==QEvent::Show || type==QEvent::Hide || type==QEvent::WindowActivate || type==QEvent::WindowDeactivate) {
+      if(type==QEvent::Show || type==QEvent::Hide) hidden=type==QEvent::Hide;
+      else inactive=type==QEvent::WindowDeactivate;
+      if(hidden || inactive) pausePlane();
+    }
     if(type!=QEvent::KeyPress && type!=QEvent::KeyRelease) return false;
     QKeyEvent *k=reinterpret_cast<QKeyEvent*>(e);
     const int code=k->key(),key=code==0x01000080 || code==0x01000085 || code==0x01000086 ? 3 : code==0x01000083 ? 4 : code==0x01000082 ? 5 : 0;
@@ -168,6 +187,7 @@ public:
 
   /* A change of place begins, or only a swipe: agree, and stay visible until it is known how it ends. */
   void onWill() {
+    pausePlane();
     whole.begins(GetTickCount()); described = 0; settle = SETTLE;
     if(shown && dynamic()) { hw::willAt.put(whole.moveAt|1); view->as<QQuickWindow>()->update(); }
     ivi.will_done(sysui, 1 /* no capture */);
@@ -236,7 +256,8 @@ public:
     if(tile) {
       const int high=(w*shared::TileHeight+shared::Canvas/2)/shared::Canvas;
       if(high<=h) h=high; else w=(h*shared::Canvas+shared::TileHeight/2)/shared::TileHeight;
-      y=(place.h-h)/2;
+      if(place.x==8 && place.y==499 && place.w==748 && place.h==397) { h=396; y=1; }
+      else y=(place.h-h)/2;
       set("videoWidth",w); set("videoHeight",h); set("videoY",y);
     }
     const int x=(place.w-w)/2;
@@ -245,6 +266,39 @@ public:
     set("tileVideo",tile);
   }
   bool settings=false, settingsPending=false;
+  hw::layer::Route route{};
+  bool hidden=false,inactive=false;
+  void showPlane(bool visible) {
+    if(hw::layer::transparent.get()==(unsigned)visible) return;
+    hw::layer::transparent.put(visible);
+    set("dtdVisible",visible);
+    view->as<QQuickWindow>()->update();
+  }
+  void pausePlane() { route.cancel(); showPlane(false); }
+  void updatePlane(unsigned now) {
+    const bool liveNow=hw::videoGeneration.get()==shared::generation() && shown && watching.get() && hw::motion.active.get() && hw::motion.takes.get() &&
+        !whole.moving && !settings && !hidden && !inactive;
+    const unsigned shape=!liveNow ? 0u : last.state==FULL?shared::Whole:
+        last.state==TILE && hw::tile.get()?shared::Tile:0u;
+    const unsigned stamp=shared::tag(),confirmed=currentArea();
+    const bool stable=shape && !hw::blockTouch.get() && !hw::willAt.get() &&
+        (!confirmed || confirmed==shape) && (!stamp || (stamp&3)==shape);
+    const bool known=shape==shared::Whole ?
+        !hw::tile.get() && place.x==10 && place.y==56 && place.w==748 && place.h==856 && touchWide==748 :
+        shape==shared::Tile && place.x==8 && place.y==499 && place.w==748 && place.h==397 &&
+        confirmed==shared::Tile && (stamp&3)==shared::Tile && touchWide==912;
+    if(shape && hw::layer::enabled.get()) hw::scan::start(now);
+    route.tick(now,shape,stamp,hw::layer::enabled.get() && stable && known);
+    if(hw::layer::keyFrame.take() && shared::area) mainWant();
+    const bool native=stable && known && hw::layer::flipped.get() && hw::layer::active.get() && hw::layer::want.get();
+    showPlane(native);
+  }
+  void onFresh() {
+    // Clear first so a picture arriving during this check can wake us again.
+    hw::motion.queued.take();
+    if(shown && watching.get() && hw::motion.takes.get() && hw::motion.ready.get()==hw::Motion::Fresh)
+      view->as<QQuickWindow>()->update();
+  }
   void watch() {
     const unsigned confirmed=currentArea();
     const bool animate=(confirmed==shared::Whole || confirmed==shared::Tile) && (shared::tag()&3);
@@ -324,11 +378,16 @@ public:
   void onProbe(int what) {
     if(what>=action::Touch) {
       const unsigned area=currentArea();
+      if(whole.moving || settings || hidden || inactive) return;
       if(shared::area && watching.get() && !hw::blockTouch.get() &&
          (!area || area==(last.state==TILE ? shared::Tile : shared::Whole))) shared::touch((unsigned)what&0xffffff);
       return;
     }
-    if(what==action::ShowSettings || what==action::HideSettings) { settings=what==action::ShowSettings; watch(); return; }
+    if(what==action::ShowSettings || what==action::HideSettings) {
+      settings=what==action::ShowSettings;
+      if(settings) pausePlane();
+      watch(); return;
+    }
     if(libraries::state==libraries::Working || saver::state) return;
     if(what==action::CopyPrograms) { if(running!=1 && blue!=1) { libraries::start(g_base); showLibraries(); } return; }
     if(what==action::EnableAutoStart || what==action::DisableAutoStart) {
@@ -448,6 +507,7 @@ protected:
     if(libraries::state==libraries::Working) { libraries::look(); showLibraries(); }
     if(__atomic_load_n(&saver::state,__ATOMIC_ACQUIRE)==saver::Done) { saver::state=saver::Idle; set("exported",(int)saver::result); }
     watch();
+    updatePlane(now);
     // Without a live tile the app automatically asks for the whole screen (full.h).
     // Not after Home, or nobody could leave it.
     if (whole.stuck(GetTickCount())) { ihu_log(L"[host] the car does not say how the move ended"); endMove(); }
@@ -488,6 +548,7 @@ private:
   {
     bool visible = (l.state == TILE || l.state == FULL) && l.w > 0 && l.h > 0;
     if (memcmp(&l, &last, sizeof l)) {
+      pausePlane();
       last = l;
       if (l.state == FULL) { if (whole.asked) ihu_log(L"[host] full screen after %u requests", whole.asked); whole.asked = 0; whole.there(); }
       ihu_log(L"[host] place %d,%d %d x %d, free from %d,%d, state %u", l.x, l.y, l.w, l.h, l.free_x, l.free_y, l.state);
@@ -534,12 +595,14 @@ static void tile_metacall(QObject *o, QMetaObject::Call c, int id, void **a)
   TileShell *t = static_cast<TileShell *>(o);
   if (c != QMetaObject::InvokeMetaMethod) return;
   switch (id) {
-    case 0: t->onWill(); break;
-    case 1: t->onDid(); break;
-    case 2: t->onFrame(); break;
-    case 3: t->onFull(); break;
-    case 4: t->onProbe(*(int*)a[1]); break;
-    case 5: if(const unsigned e=hw::paint(watching.get()!=0)) if(!hw::broken.get()) { hw::broken.put(e); ihu_log(L"[host] the picture cannot be drawn: %u",e); } break;
+    case 0: QMetaObject::activate(o,&tile_meta,0,0); break;
+    case 1: t->onWill(); break;
+    case 2: t->onDid(); break;
+    case 3: t->onFrame(); break;
+    case 4: t->onFull(); break;
+    case 5: t->onProbe(*(int*)a[1]); break;
+    case 6: if(const unsigned e=hw::paint(watching.get()!=0)) if(!hw::broken.get()) { hw::broken.put(e); ihu_log(L"[host] the picture cannot be drawn: %u",e); } break;
+    case 7: t->onFresh(); break;
   }
 }
 
@@ -632,7 +695,25 @@ extern "C" int ihu_main(void)
   // Before the pictures are swapped, on the thread that draws.
   QObject::connect(reinterpret_cast<QObject*>(view),"2afterRendering()",shell,"1onDraw()",Qt::DirectConnection);
   if (!hmi) { live::finish(); return 2; }
+  // Install before begin() starts the decoder. Only the GUI thread calls update().
+  static TileShell *target=shell;
+  if(QObject::connect(shell,"2fresh()",shell,"1onFresh()",Qt::QueuedConnection).d)
+    hw::motion.notify=[] { QMetaObject::activate(target,&tile_meta,0,0); };
+  else ihu_log(L"[host] no picture signal, keeping timer updates");
   shell->begin();
   ihu_log(L"[host] running");
-  return QGuiApplication::exec();
+  const int result=QGuiApplication::exec();
+  exiting.put(1);
+  hw::scan::end.put(1);
+  voice::shutdown();
+  hw::layer::want.put(0);
+  hw::motion.takes.put(0);
+  // DTD releases its COM samples before the decoder can free the OMX slots.
+  const bool joined=!decoderThread || WaitForSingleObject(decoderThread,5000)==0;
+  if(!joined) ihu_log(L"[host] decoder shutdown timed out");
+  if(decoderThread) CloseHandle(decoderThread);
+  hw::scan::finish(joined);
+  voice::finish();
+  live::finish();
+  return result;
 }

@@ -44,11 +44,25 @@ int main(int,char **a) {
     const bool early=getenv("LIVE_TILE") && std::string(getenv("LIVE_TILE"))=="early";
     shared::area->place=shared::Whole;
     shared::area->theme=chosen ? shared::Dark : shared::Light;
+    // Read while the session is live. Teardown clears the shared video ring.
+    std::ofstream mainVideo(dir+"/main.h264",std::ios::binary);
+    static u8 work[projection::LiveInput::Room+projection::Queue::Capacity];
+    projection::LiveInput in(work);
+    in.attach(shared::area);
+    unsigned captured=0,clock=0;
     bool moved=false;
     printf("port %u\n",session::port[0]); fflush(stdout);
     const unsigned begun=GetTickCount();
     while(GetTickCount()-begun<(unsigned)atoi(a[2])*1000) {
         session::step(20);
+        for(unsigned left=s.main-captured+2;captured<s.main && left;--left) {
+            // The first poll observes the writer, the next confirms it.
+            if(in.step(clock+=2)) {
+                mainVideo.write((const char*)in.data,in.size);
+                in.prepared=false;
+                ++captured;
+            }
+        }
         if(s.map && !moved) {
             if(chosen) shared::area->theme=shared::Dark;  // night falls with both pictures running
             shared::area->place=shared::Tile; moved=true;
@@ -71,8 +85,9 @@ int main(int,char **a) {
     std::ofstream(dir+"/sound",std::ios::binary).write((const char*)shared::area->sound[0].data,7680);
     // What the two decoders would be given
     { std::ofstream o(dir+"/map.h264",std::ios::binary); unsigned n; while(const u8 *p=session::flow.peek(n)) { o.write((const char*)p,n); session::flow.pop(); } }
-    { std::ofstream o(dir+"/main.h264",std::ios::binary); static u8 work[projection::LiveInput::Room+projection::Queue::Capacity]; static projection::LiveInput in(work); in.attach(shared::area);
-      for(unsigned t=0;t<4000;t+=2) if(in.step(t)) { o.write((const char*)in.data,in.size); in.prepared=false; } printf("main input %d x %d, lost %u\n",in.w,in.h,in.queue.lost); }
+    assert(!shared::tag() && !shared::area->across);
+    in.attach(shared::area);
+    assert(!in.step(2) && !in.step(4) && !in.old);
     printf("status paired %u verified %u chip %x session %u offers %u live %u events %u main %u %ux%u map %u %ux%u broken %u audio %u ended %u clock %u\n",
         s.paired,s.verified,s.chip,s.session,s.offers,s.live,s.events,s.main,s.mainWidth,s.mainHeight,s.map,s.mapWidth,s.mapHeight,s.broken,s.audio,s.ended,session::clock_.set);
 }

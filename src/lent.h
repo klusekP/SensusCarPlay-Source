@@ -67,9 +67,12 @@ static void say(unsigned kind,bool on) {
 // can still be inside GetSoundOutStatus when the next stream comes along.
 enum : unsigned { Release=~0u };
 // On a thread of its own: nobody knows how long the radio takes.
+static unsigned quitting;
+static bool closing() { return __atomic_load_n(&quitting,__ATOMIC_ACQUIRE)!=0; }
+static HANDLE thread;
 static DWORD work(void*) {
     if(const unsigned left=shared::area->borrowed) say(left,false);        // the radio has ended this program before it could
-    for(;;) {
+    while(!closing()) {
         const unsigned w=__atomic_load_n(&want,__ATOMIC_ACQUIRE);
         if(w==Release) {
             if(have) say(have,false);
@@ -77,14 +80,17 @@ static DWORD work(void*) {
         } else if(w && !done) say(w,true);
         else listen();
     }
+    if(have) say(have,false);
+    return 0;
 }
 static void stop() { if(want) __atomic_store_n(&want,Release,__ATOMIC_RELEASE); }
 // Is there such a way in this radio?
 static bool ready() {
+    if(closing()) return false;
     if(!looked) {
         looked=true; usable=library();
-        HANDLE h=usable ? CreateThread(0,0,work,0,0,0) : 0;
-        if(h) CloseHandle(h); else usable=false;
+        thread=usable ? CreateThread(0,0,work,0,0,0) : 0;
+        if(!thread) usable=false;
     }
     return usable;
 }
@@ -105,9 +111,10 @@ static Reply poll() {
 static bool start(unsigned kind) {
     if(!ready()) return false;
     const unsigned t=GetTickCount();
-    while(!available()) { if(GetTickCount()-t>2000) return false; Sleep(5); }
+    while(!available()) { if(closing() || GetTickCount()-t>2000) return false; Sleep(5); }
     request(kind);
     while(poll()==Pending) {
+        if(closing()) return false;
         if(GetTickCount()-asked>3000) { ihu_log(L"[lent] the radio does not answer"); stop(); usable=false; return false; }
         Sleep(5);
     }

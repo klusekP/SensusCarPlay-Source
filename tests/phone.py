@@ -157,6 +157,7 @@ try:
     # A second visit: paired already, everything on one line.
     l = Line(port); info = l.ask('GET', '/info', {'qualifier': ['txtAirPlay']}); auth(l); z = verify(l, car); info2 = l.ask('GET', '/info'); assert info == info2
     d = {x['type']: x for x in info['displays']}
+    assert (d[110]['maxFPS'], d[111]['maxFPS']) == (60, 30)
     tile = bool(os.environ.get('LIVE_TILE'))
     for which, live in ((110, tile), (111, False)):
         screen = d[which]

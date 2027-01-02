@@ -11,8 +11,28 @@ void Sleep(DWORD ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)
 void ihu_log(const wchar_t *f,...) { va_list v; va_start(v,f); vwprintf(f,v); va_end(v); wprintf(L"\n"); }
 static std::mutex m; static U st=1; static std::deque<Buffer*> in,out; static int buffers,opened,closed; static U ww,hh; static std::atomic<bool> alive{true};
 static U o_command(Component *c,U k,U p,void*) { assert(k==0); { std::lock_guard<std::mutex> l(m); if(p<3 && st==3) { while(!in.empty()) { auto b=in.front(); in.pop_front(); callbacks.input(c,0,b); } while(!out.empty()) { auto b=out.front(); out.pop_front(); callbacks.output(c,0,b); } } st=p; } std::thread([=]{ Sleep(15); callbacks.notify(c,0,0,0,p,0); }).detach(); return 0; }
-static U o_get(Component*,U k,void *v) { U *p=(U*)v; if(k==0x01000004) { p[2]=2; p[3]=0; } else if(k==0x02000001) { const U i=p[2]; p[4]=i?4:3; p[6]=i?((ww+31)&~31u)*((hh+31)&~31u)*3/2:5000; if(i) { p[14]=(ww+31)&~31u; p[15]=(hh+31)&~31u; p[20]=0x15; } } return 0; }
-static U o_set(Component*,U k,void *v) { U *p=(U*)v; if(k==0x02000001 && !p[2]) { ww=p[12]; hh=p[13]; } return 0; }
+static U reorder,reads,writes;
+static bool rejectGet,rejectSet;
+static U o_get(Component*,U k,void *v) {
+    U *p=(U*)v;
+    if(k==0x7f004000) {
+        assert(st==1 && p[0]==16 && p[2]==1);
+        ++reads;
+        if(rejectGet) return 1;
+        p[3]=reorder;
+        return 0;
+    }
+    if(k==0x01000004) { p[2]=2; p[3]=0; } else if(k==0x02000001) { const U i=p[2]; p[4]=i?4:3; p[6]=i?((ww+31)&~31u)*((hh+31)&~31u)*3/2:5000; if(i) { p[14]=(ww+31)&~31u; p[15]=(hh+31)&~31u; p[20]=0x15; } } return 0; }
+static U o_set(Component*,U k,void *v) {
+    U *p=(U*)v;
+    if(k==0x7f004000) {
+        assert(st==1 && p[0]==16 && p[2]==1 && !p[3]);
+        ++writes;
+        if(rejectSet) return 1;
+        reorder=0;
+        return 0;
+    }
+    if(k==0x02000001 && !p[2]) { ww=p[12]; hh=p[13]; } return 0; }
 static U o_alloc(Component*,Buffer **b,U port,void*,U n) { *b=new Buffer(); (*b)->data=new Byte[n]; (*b)->capacity=n; (*b)->inPort=port; ++buffers; return 0; }
 static U o_free(Component*,U,Buffer *b) { delete[] b->data; delete b; --buffers; return 0; }
 static U o_submit(Component*,Buffer *b) { std::lock_guard<std::mutex> l(m); in.push_back(b); return 0; }
@@ -23,7 +43,7 @@ static void engine() { while(alive) { Buffer *i=0,*o=0; { std::lock_guard<std::m
     whole.insert(whole.end(),i->data,i->data+i->length); const bool end=i->flags&0x10; const U t=i->timeLo; callbacks.input(&comp,0,i); if(!end) continue;
     for(Byte b:whole) assert(b==whole[0]); const Byte n=whole[0]; whole.clear(); Sleep(3);
     { std::lock_guard<std::mutex> l(m); if(out.empty()) continue; o=out.front(); out.pop_front(); } const U s=(ww+31)&~31u,r=(hh+31)&~31u; memset(o->data,0xEE,o->capacity); for(U y=0;y<hh;y++) memset(o->data+s*y,n,ww); for(U y=0;y<hh/2;y++) memset(o->data+s*(r+y),n^0x80,ww); o->length=o->capacity; o->timeLo=t; callbacks.output(&comp,0,o); } }
-static U o_init() { return 0; } static U o_open(Component **c,const char *n,void*,void*) { assert(!strcmp(n,"OMX.RENESAS.VIDEO.DECODER.H264")); comp.command=o_command; comp.get=o_get; comp.set=o_set; comp.alloc=o_alloc; comp.release=o_free; comp.submit=o_submit; comp.receive=o_receive; *c=&comp; ++opened; std::lock_guard<std::mutex> l(m); st=1; whole.clear(); return 0; } static U o_close(Component*) { ++closed; return 0; }
+static U o_init() { return 0; } static U o_open(Component **c,const char *n,void*,void*) { assert(!strcmp(n,"OMX.RENESAS.VIDEO.DECODER.H264")); comp.command=o_command; comp.get=o_get; comp.set=o_set; comp.alloc=o_alloc; comp.release=o_free; comp.submit=o_submit; comp.receive=o_receive; *c=&comp; ++opened; reorder=1; std::lock_guard<std::mutex> l(m); st=1; whole.clear(); return 0; } static U o_close(Component*) { ++closed; return 0; }
 HANDLE LoadLibraryW(const wchar_t*) { return (HANDLE)1; }
 void *GetProcAddressW(HANDLE,const wchar_t *n) { std::wstring s=n; return s==L"OMX_GetHandle"?(void*)o_open:s==L"OMX_FreeHandle"?(void*)o_close:(void*)o_init; }
 // ---- first import, with a pretended ROM and data folder
@@ -162,7 +182,29 @@ static void transitions() {
     a.step(Tile,back,0,false,0,2200);
     assert(!a.hold && !a.again);
 }
+static void reorderTests() {
+    Component c={}; c.get=o_get; c.set=o_set;
+    reorder=1;
+    assert(!disableReorder(&c,1) && !reads && !writes); // map
+    source.clearImages=native::clear;
+    rejectGet=true;
+    assert(!disableReorder(&c,1) && reads==1 && !writes);
+    rejectGet=false;
+    for(U value:{0u,2u}) {
+        reorder=value;
+        assert(!disableReorder(&c,1) && !writes);
+    }
+    reorder=1;
+    rejectSet=true;
+    assert(!disableReorder(&c,1) && writes==1 && reorder==1);
+    rejectSet=false;
+    reads=writes=0;
+    assert(disableReorder(&c,1) && reads==2 && writes==1 && !reorder);
+    reads=writes=0;
+    source={};
+}
 int main() {
+    reorderTests();
     transitions();
     trials();
     // Check both byte orders, ambiguous pixels and a bad sample in the UV plane.
@@ -170,7 +212,10 @@ int main() {
     alignas(16) static Byte data[16+768*864*3/2];
     memset(data,0xEE,sizeof data);
     Buffer b={}; b.data=data; b.capacity=sizeof data; b.offset=16; b.length=b.capacity-b.offset;
+    static int wakes;
+    motion.notify=[] { assert(motion.ready.get()==Motion::Fresh); ++wakes; };
     assert(motion.publish(&b,768,864,true));
+    assert(wakes==1 && motion.queued.get());
     assert(motion.frame.y==data+16 && motion.frame.uv==data+16+768*864);
     Byte sample[32*8*4]; memset(sample,0xEE,sizeof sample);
     assert(native::compare(motion.frame,748,856,sample)==0);
@@ -184,8 +229,14 @@ int main() {
     b.length=768*(864+856/2); b.capacity=b.length+b.offset;
     assert(motion.publish(&b,768,864,true) && !motion.frame.y); // no padding for a full pixmap
     motion.drain();
+    assert(wakes==1 && motion.queued.take()); // second picture beat the queued slot
+    assert(motion.publish(&b,768,864,true) && wakes==2);
+    motion.drain();
+    motion.queued.take();
     --b.length;
     assert(!motion.publish(&b,768,864,true) && !motion.ready.get());
+    assert(wakes==2 && !motion.queued.get());
+    motion.notify=nullptr;
     source={s_over,s_pause,s_peek,s_pop,s_want,native::clear}; motion.takes.put(1);
     std::thread e(engine),s(screen),d([]{ run(0); });
     put(9,40); for(int i=0;i<200 && !wants;i++) Sleep(1); Sleep(30); assert(wants && !opened);            // no beginning: left out, a whole picture asked for
@@ -224,7 +275,9 @@ int main() {
     assert(!move(shared::Hidden,shared::Tile)); Sleep(250); assert(motion.ready.get()==Motion::Drawing && closed==1);
     motion.copyOnly.put(1); hold=false; Sleep(120); assert(closed==2 && !buffers);
     assert(move(shared::Whole,shared::Whole)); put(92,30); put(93,77,shared::Canvas,shared::MainHeight); until(93); assert(opened==3 && !motion.frame.y);
+    assert(writes==3 && !reorder); // size change and resume both configure the new handle
     fault.put(5); Sleep(400); put(94,77,shared::Canvas,shared::MainHeight); until(94); assert(opened==4 && !ended.get());              // it goes on after an error
+    assert(writes==3 && reorder==1); // after a fault the retry keeps the default
     put(95,77,2000,856); Sleep(100); fault.put(5); Sleep(600);
     stop=true; d.join(); alive=false; e.join(); s.join(); assert(!buffers && opened==closed); puts("OK");
 }
