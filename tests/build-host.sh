@@ -23,6 +23,7 @@ clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -Itests/fake tests/names.cpp -o "$T/names" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/boot.cpp -o "$T/boot" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -fsanitize=address,undefined tests/dns.cpp -o "$T/dns" & ids+=($!)
+clang++ -std=c++17 -O1 -g -Wall -fsanitize=address,undefined tests/reconnect.cpp -o "$T/reconnect" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefined -Itests/fake tests/cluster.cpp -o "$T/cluster" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefined -Itests/fake tests/night.cpp -o "$T/night" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -fsanitize=address,undefined tests/full.cpp -o "$T/full" & ids+=($!)

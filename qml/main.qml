@@ -93,7 +93,7 @@ Item {
         running===3 ? "The receiver stopped unexpectedly. Save the report to a USB stick (Settings, Test)." :
         running===2 ? (problem ? "The receiver could not begin." : live ? "Disconnected." : joined ? "The iPhone joined but did not finish connecting." : phone ? "The iPhone was found but did not connect." : "The car did not see the iPhone.")+(exported===1 ? " The report is on the USB stick." : " Save the report to a USB stick (Settings, Test).") :
         running===1 ? (step<2 ? "Preparing the receiver. Do not plug in the iPhone yet." :
-                       now ? (mainError ? "iPhone connected, but the centre picture does not work. Stop and save the report (Settings, Test)." : soundError ? "iPhone connected, but the car's sound output does not work. Trying again." : "iPhone connected.") :
+                       now ? (mainError ? "iPhone connected, but the centre picture does not work. Stop and save the report (Settings, Test)." : soundError ? "iPhone connected, but the car's sound output does not work. Trying again." : aside ? (mapPictures ? "The map is on the driver display." : "Waiting for the iPhone to send its map to the driver display.") : "iPhone connected.") :
                        live ? "The iPhone disconnected. Plug it in again or stop the receiver." :
                        joined ? "The iPhone is connecting. Unlock it and allow CarPlay." :
                        phone ? "Calling the iPhone. Unlock it and allow CarPlay." :
@@ -120,6 +120,10 @@ Item {
     property int mapSize: 0
     property int mapZoom: 5
     property int mapSong: 0
+    // The driver display only (only.h): 1 it is chosen; held: CarPlay is kept off this screen now
+    property int mapOnly: 0
+    property int held: 0
+    property bool aside: !!held && !!now && running===1 && !mainError
     property int theme: 0                                 // CarPlay: auto, light, dark
     property int autoStart: 0
     property int oldMusic: 0                             // music goes the way it did before 1.0.7
@@ -185,7 +189,7 @@ Item {
             }
             Item {
                 objectName: "gear"
-                visible: !now || !!mainError || page>0
+                visible: !now || !!mainError || aside || page>0
                 width: 178; height: parent.height; anchors.right: parent.right
                 Text {
                     anchors.right: parent.right; anchors.rightMargin: 36; anchors.verticalCenter: parent.verticalCenter
@@ -209,7 +213,7 @@ Item {
                 width: parent.width; horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
                 font.pixelSize: pane.height>440 ? 28 : 26; color: failed ? warning : secondary
-                text: banner && now && !mainError && !blue ? "Open CarPlay on the centre display." :
+                text: banner && now && !mainError && !blue && !aside ? "Open CarPlay on the centre display." :
                       running || blue || libraries ? words : "Open full screen to get started."
             }
             Rectangle {
@@ -226,7 +230,7 @@ Item {
                 id: illustration
                 anchors.horizontalCenter: parent.horizontalCenter
                 // Leave room for multiline diagnostics without moving the button.
-                y: Math.min(Math.round(parent.height*0.19), connectButton.y-illustration.height-heading.height-instructions.height-84)
+                y: Math.min(Math.round(parent.height*0.19), (aside ? showButton.y : connectButton.y)-illustration.height-heading.height-instructions.height-84)
                 source: "devices.png"
             }
             Text {
@@ -240,6 +244,15 @@ Item {
                 width: parent.width-88; horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap; font.pixelSize: 27
                 color: failed ? warning : secondary; text: words
+            }
+            Rectangle {
+                id: showButton; objectName: "showCarPlay"
+                visible: aside
+                anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: connectButton.top; anchors.bottomMargin: 16
+                width: parent.width-128; height: 96; radius: 48
+                color: showTap.pressed ? "#0055b7" : "#076bdf"
+                Text { anchors.centerIn: parent; font.pixelSize: 32; font.bold: true; color: "white"; text: "Show CarPlay here" }
+                MouseArea { id: showTap; anchors.fill: parent; onClicked: root.probe(Action.ShowCarPlay) }
             }
             Rectangle {
                 id: connectButton; objectName: "connect"
@@ -310,6 +323,19 @@ Item {
                         MouseArea { id: themeTap; anchors.fill: parent; onClicked: root.probe([Action.ThemeAuto,Action.ThemeLight,Action.ThemeDark][index]) }
                     }
                 }
+            }
+            Rectangle {
+                objectName: "onlySwitch"
+                width: parent.width; height: 80; radius: 22; color: surface
+                enabled: libraries!==1; opacity: enabled ? 1 : 0.5
+                Text { x: 22; y: 10; font.pixelSize: 24; color: "white"; text: "Driver display only" }
+                Text { x: 22; y: 45; font.pixelSize: 19; color: secondary; text: "CarPlay stays off this screen until you ask for it" }
+                Rectangle {
+                    anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
+                    color: mapOnly ? positive : "#525257"
+                    Rectangle { x: mapOnly ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
+                }
+                MouseArea { anchors.fill: parent; onClicked: root.probe(mapOnly ? Action.DisableMapOnly : Action.EnableMapOnly) }
             }
             Repeater {
                 model: 2

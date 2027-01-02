@@ -23,6 +23,12 @@ What the iPhone shows between the gauges can be chosen in the app: how much of t
 
 To go back to how it was: **Map + directions**, **Auto**, **640 × 480**, **Standard**, arrival time on, song under the map on change.
 
+## The driver display only
+
+**Settings > General > Driver display only** keeps CarPlay off the centre screen; the map and the sound go on. It is off as shipped. To see CarPlay there all the same, open the app and tap **Show CarPlay here**, or choose **Apple CarPlay** on the driver display. It stays allowed until the iPhone has been gone for ten seconds.
+
+The app has to stay open, as it plays the sound: leave it with the Home button. With **Start with the car** on, it may still come up when the iPhone connects, if it was not open, but not on the full screen.
+
 ## Which navigation app follows what
 
 The iPhone draws all of this, and the app can only ask for it.

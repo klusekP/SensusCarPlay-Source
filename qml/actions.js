@@ -17,6 +17,11 @@ var DisableLiveTile = 15;
 var ShowSettings = 18;
 var HideSettings = 19;
 
+// The map on the driver display only, and CarPlay on this screen all the same (only.h)
+var EnableMapOnly = 23;
+var DisableMapOnly = 24;
+var ShowCarPlay = 25;
+
 var ThemeAuto = 20;
 var ThemeLight = 21;
 var ThemeDark = 22;

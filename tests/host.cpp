@@ -49,7 +49,10 @@ int main(int,char **a) {
     const unsigned begun=GetTickCount();
     while(GetTickCount()-begun<(unsigned)atoi(a[2])*1000) {
         session::step(20);
-        if(s.map && !moved) { shared::area->place=shared::Tile; moved=true; }
+        if(s.map && !moved) {
+            if(chosen) shared::area->theme=shared::Dark;  // night falls with both pictures running
+            shared::area->place=shared::Tile; moved=true;
+        }
         // A live tile expands for either request. Only the app icon asks for Settings.
         const unsigned view=early && shared::area->confirmed!=shared::Whole ? 0 : __atomic_exchange_n(&shared::area->viewRequest,0u,__ATOMIC_ACQ_REL);
         if(view) {

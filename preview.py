@@ -35,7 +35,7 @@ class Actions:
 
 action = Actions()
 themes = (action.ThemeAuto, action.ThemeLight, action.ThemeDark)
-assert len(set(themes + (action.ShowSettings, action.HideSettings, action.EnableLiveTile, action.DisableLiveTile))) == 7
+assert len(set(themes + (action.ShowSettings, action.HideSettings, action.EnableLiveTile, action.DisableLiveTile, action.EnableMapOnly, action.DisableMapOnly, action.ShowCarPlay))) == 10
 good = dict(running=2, ms=70000, step=6, problem=0, wall=1, shownToPhone=1, phone=1, asked=200, joined=2, paired=1, verified=1, chip=1, session=1, offers=1, live=1,
             mainPictures=1234, mainWidth=748, mainHeight=856, mapPictures=456, mapWidth=640, mapHeight=480, exported=1, now=0, playing=0, mainError=0, mapDecoder=0, mapDrawn=450, mapDisplay=0, soundKind=1, sounded=99, soundError=0)
 states = {
@@ -119,6 +119,9 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 calls.clear(); press('switch'); assert calls == [action.DisableAutoStart if on else action.EnableAutoStart], calls
                 if name == 'start': view.grabWindow().save(str(base/f'out/settings-{on}{bad}.png'))
             root.setProperty('autoFailed', 0)
+            for chosen in (1, 0):
+                root.setProperty('mapOnly', chosen); QTest.qWait(20); calls.clear(); press('onlySwitch'); assert calls == [action.DisableMapOnly if chosen else action.EnableMapOnly], (name, calls)
+                if name == 'start' and chosen: view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-only.png'))
             for k in (1, 2, 0):
                 calls.clear(); press('theme'+str(k)); assert calls == [themes[k]], calls
                 root.setProperty('theme', k); QTest.qWait(20)
@@ -188,6 +191,16 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 row = find(root, f'row{i}')
                 assert row.property('text') and row.width() < 470, (name, i, row.property('text'), row.width())
             press('gear'); assert root.property('page') == 0 and find(root, 'connect').isVisible()
+            if name == 'call':    # The driver display only: the phone is there, and CarPlay is a button away
+                assert not find(root, 'showCarPlay').isVisible()
+                root.setProperty('held', 1); root.setProperty('now', 1); QTest.qWait(20)
+                shows, words = find(root, 'showCarPlay'), find(root, 'words')
+                assert shows.isVisible() and words.y()+words.height() <= shows.y()-20 and words.property('text') == 'Waiting for the iPhone to send its map to the driver display.'
+                root.setProperty('mapPictures', 5); QTest.qWait(20); assert words.property('text') == 'The map is on the driver display.'
+                view.grabWindow().save(str(base/'out/held-full.png'))
+                calls.clear(); press('showCarPlay'); press('connect'); assert calls == [action.ShowCarPlay, action.Stop], calls
+                press('gear'); assert root.property('page') == 1; calls.clear(); press('onlySwitch'); assert calls == [action.EnableMapOnly], calls
+                press('gear'); root.setProperty('held', 0); root.setProperty('mapPictures', 0); QTest.qWait(20); assert not shows.isVisible() and not find(root, 'gear').isVisible(); root.setProperty('now', 0); QTest.qWait(20)
             # The phone comes while the settings are open: afterwards the first screen is there
             press('gear'); root.setProperty('now', 1); QTest.qWait(20); assert root.property('page') == 0 and find(root, 'gear').isVisible() == bool(state.get('mainError')); root.setProperty('now', state.get('now', 0))
 view.grabWindow().save(str(base/'out/live-tile.png'))

@@ -25,10 +25,11 @@ static void set(size_t a,unsigned v) { memcpy(&mem[a],&v,4); } static unsigned i
 static void go(int ms) { for(;ms>0;ms-=200) { title::step(); clock_+=200; } }
 // As DiPO.exe does it: the number, then what the place holds
 static void song() { const unsigned n=is(0xe200c)>=4 ? 0 : is(0xe200c)+1; set(0xe200c,n); set(0xe3000+0x2c+n*0x30+4,1); }
-int main() {
+int main(int argc, char**) {
+    if(argc>1) quiet::addresses=quiet::version0f5d5c05;
     quiet::readOf=rd; quiet::writeOf=wr; quiet::program=(HANDLE)61;
     title::begin(L"\\x\\"); assert(!title::off);
-    set(0xd0574,0xe2000); set(0xd087c,0xe1000); set(0xe2000,0xe3000); set(0xe2004,0xe1000);
+    set(quiet::addresses.titleManager,0xe2000); set(quiet::addresses.face,0xe1000); set(0xe2000,0xe3000); set(0xe2004,0xe1000);
     // No phone: nothing. A phone: asked once, after a moment; without a title nothing is written
     go(5000); assert(!calls); quiet::shown=1; go(800); assert(!calls); go(1000); assert(calls==1 && made==1 && files.empty()); go(3000); assert(!puts_ && !quiet::titles);
     // Titles: the number follows, all the way round, and the HMI is to ask each time
@@ -45,8 +46,8 @@ int main() {
     quiet::shown=0; go(400); set(0xe3000+0x2c+is(0xe200c)*0x30+4,0); quiet::shown=1; go(40000); assert(calls==3); quiet::source=0x1015d; go(120000); assert(calls==5 && quiet::titles==13);
     // A session of its own, or something that is not as we know it: hands off
     { const int c=calls; quiet::shown=0; go(400); const int w=puts_,k=marks; quiet::shown=1; mem[0xe100c]=1; set(0xe2008,1); set(0xe2020,1); mem[0xe202d]=1; song(); go(30000); quiet::shown=0; go(400); assert(marks==k && is(0xe2008)==1 && is(0xe2020)==1); quiet::shown=1; go(400); assert(puts_==w && calls==c); mem[0xe100c]=0; set(0xe2008,0);
-      set(0xe2004,0xe1004); go(30000); set(0xe2004,0xe1000); set(0xe103c,77); go(30000); set(0xe103c,0); set(0xe200c,5); go(30000); set(0xe200c,0); set(0xd0574,0x7fffffff); go(5000); set(0xd0574,2); go(5000); set(0xd0574,0);
-      go(30000); assert(puts_==w && calls==c && said.find("not as we know it")!=said.npos); set(0xd0574,0xe2000); quiet::program=0; go(5000); assert(calls==c); quiet::program=(HANDLE)61; }
+      set(0xe2004,0xe1004); go(30000); set(0xe2004,0xe1000); set(0xe103c,77); go(30000); set(0xe103c,0); set(0xe200c,5); go(30000); set(0xe200c,0); set(quiet::addresses.titleManager,0x7fffffff); go(5000); set(quiet::addresses.titleManager,2); go(5000); set(quiet::addresses.titleManager,0);
+      go(30000); assert(puts_==w && calls==c && said.find("not as we know it")!=said.npos); set(quiet::addresses.titleManager,0xe2000); quiet::program=0; go(5000); assert(calls==c); quiet::program=(HANDLE)61; }
     // No songs wanted: nothing is told and the mark goes; wanted again, the one that plays is told
     { quiet::shown=0; go(400); quiet::shown=1; go(3000); const unsigned n=quiet::titles; quiet::silent=true; song(); go(5000); assert(quiet::titles==n && !is(0xe2008) && !title::told_); quiet::silent=false; go(1000); assert(quiet::titles==n+1 && is(0xe2008)==1); calls=5; }
     // The radio has no such call; and the library did not come back the last time

@@ -171,12 +171,19 @@ try:
             for rect, y in ((area, 0), (area['safeArea'], top)):
                 assert (rect['originXPixels'], rect['originYPixels'], rect['widthPixels'], rect['heightPixels']) == (0, y, 912 if i else 748, height-y)
     chosen = bool(os.environ.get('CHOSEN')); view = 'maps:/car/instrumentcluster?showCompass=no&showETA=' + ('no&showSpeedLimit=user&maneuverLayout=rightAligned' if chosen else 'yes&showSpeedLimit=user')
-    assert info['nightMode'] is chosen
-    for screen in d.values():
-        assert screen['uiAppearanceMode'] == screen['mapAppearanceMode'] == int(chosen)
+    def check_theme(info, dark):
+        assert info['nightMode'] is dark
+        assert {screen['type'] for screen in info['displays']} == {110, 111}
+        for screen in info['displays']:
+            assert screen['uiAppearanceMode'] == screen['mapAppearanceMode'] == int(dark)
+    check_theme(info, chosen)
     def theme(dark):
+        def appearance(kind, screen):
+            return {'type': kind, 'params': {'uuid': d[screen]['uuid'], 'appearanceMode': int(dark), 'appearanceSetting': 0}}
         return [{'type': 'setNightMode', 'params': {'nightMode': dark}},
-                {'type': 'uiAppearanceUpdate', 'params': {'uuid': d[110]['uuid'], 'appearanceMode': int(dark), 'appearanceSetting': 0}}]
+                appearance('uiAppearanceUpdate', 110),
+                appearance('uiAppearanceUpdate', 111),
+                appearance('mapAppearanceUpdate', 111)]
     a = d[111]['viewAreas'][0]['safeArea']; assert (a['originXPixels'], a['originYPixels'], a['widthPixels'], a['heightPixels']) == ((110, 53, 580, 463) if chosen else (88, 42, 464, 370)), a
     assert (d[111]['widthPhysical'], d[111]['heightPhysical']) == ((138, 104) if chosen else (110, 83))
     assert (d[110]['widthPixels'], d[110]['heightPixels'], d[111]['widthPixels'], d[111]['heightPixels']) == (912 if tile else 748, 856, *((800, 600) if chosen else (640, 480))) and d[111]['initialURL'].startswith('maps:')
@@ -202,16 +209,16 @@ try:
     l.ask('RECORD', '/1')
     said = [e.message() for _ in range(2)]; assert all(x[0] == 'POST /command RTSP/1.0' for x in said)
     said = [plistlib.loads(x[2]) for x in said]; assert [x['type'] for x in said] == ['showUI', 'forceKeyFrame'] and said[0]['params'] == {'uuid': d[111]['uuid'], 'url': view} and d[111]['initialURL'] == said[0]['params']['url']
-    assert [plistlib.loads(e.message()[2]) for _ in range(2)] == theme(chosen)
+    initial = theme(chosen)
+    assert [plistlib.loads(e.message()[2]) for _ in initial] == initial
     e.send(b'RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 0\r\n\r\nRTSP/1.0 200 OK\r\nCSeq: 2\r\n\r\n'); e.ask('POST', '/command', {'type': 'x'})
     stranger(m['dataPort'])
     s1, n1 = stream(m['dataPort'], z, big, f'{canvas}x856')
     said = []
-    while len(said) < 16: said.append(plistlib.loads(e.message()[2]))
-    assert [x for x in said if x['type'] in ('setNightMode', 'uiAppearanceUpdate', 'mapAppearanceUpdate')] == theme(not chosen)
-    changed = l.ask('GET', '/info')
-    assert changed['nightMode'] is not chosen
-    assert {x['type']: x['uiAppearanceMode'] for x in changed['displays']} == {110: int(not chosen), 111: int(chosen)}
+    changed = theme(not chosen)
+    while len(said) < 14 + len(changed): said.append(plistlib.loads(e.message()[2]))
+    assert [x for x in said if x['type'] in ('setNightMode', 'uiAppearanceUpdate', 'mapAppearanceUpdate')] == changed
+    check_theme(l.ask('GET', '/info'), not chosen)
     at = lambda b: (b[1], b[2] | b[3] << 8, b[4] | b[5] << 8)
     touches = [x['hidReport'] for x in said if x['type'] == 'hidSendReport' and x['uuid'] == '2a2a2a2a' and len(x['hidReport']) == 12]
     # The first finger alone, exactly as before: reports where the second one is not down and at the origin.
@@ -227,13 +234,17 @@ try:
     s2, n2 = stream(m[0]['dataPort'], z, 7, '800x600' if chosen else '640x480', spoil=True)
     if chosen:      # the address once more with the first picture, then two steps further away, not at once and not together
         steps, begun, again = [], time.time(), False
+        night = []
         def alive():    # a phone that says nothing for five seconds is gone
             while len(steps) < 2: t.sendto(bytes([128, 210, 0, 7])+bytes(20)+b'ABCDEFGH', a_); time.sleep(1)
         a_ = (HOME, s['timingPort']); threading.Thread(target=alive, daemon=True).start()
         while len(steps) < 2:
             x = plistlib.loads(e.message()[2])
+            if x['type'] in ('setNightMode', 'uiAppearanceUpdate', 'mapAppearanceUpdate'): night.append(x)
             if x['type'] == 'showUI': assert not steps and x['params']['url'] == view; again = True
             if x['type'] == 'changeMapZoomLevel': assert x['params'] == {'uuid': d[111]['uuid'], 'zoomDirection': 1}, x; steps.append(time.time()-begun)
+        assert night == theme(True), night
+        check_theme(l.ask('GET', '/info'), True)
         assert again and steps[0] > 5.5 and steps[1]-steps[0] > .5, steps
         print('OK'); sys.exit()
     if tile:
