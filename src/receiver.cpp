@@ -31,6 +31,7 @@ static unsigned begun;
 #include "call.h"
 #include "source.h"
 #include "only.h"
+#include "watchdog.h"
 using namespace check;
 static Status status;
 static wchar_t base[260];
@@ -82,6 +83,12 @@ static const u8 *mapPeek(unsigned &n,unsigned &w,unsigned &h,bool) {
 }
 static void mapPop() { session::flow.pop(); }
 static void mapWant() { session::wantMap=1; }
+// The observer does not touch the phone, audio, decoder or factory services.
+static watchdog::Monitor health;
+static DWORD watchReceiver(void*) {
+    while(!health.done()) { health.poll(GetTickCount()); Sleep(250); }
+    return 0;
+}
 static bool leave;                                        // an update of this app waits
 static unsigned openWall() {
     unsigned e=wall::open();
@@ -190,7 +197,10 @@ static int work(bool byRadio) {
         // On the cable the phone is looked for in Bonjour, without it among the guests of the hotspot.
         for(int i=0;i<4;i++) if(!(thread[i]=CreateThread(0,0,!i && sock::four ? call::run : work[i],0,0,0))) ihu_log(L"[receiver] no thread %d, error %u",i,GetLastError());
         HANDLE way=CreateThread(0,0,route::run,0,0,0),listen=CreateThread(0,0,wheel::run,0,0,0),told=CreateThread(0,0,present::run,0,0,0),below=CreateThread(0,0,under::run,0,0,0);
+        HANDLE watchdogThread=CreateThread(0,0,watchReceiver,0,0,0);
+        if(!watchdogThread) ihu_log(L"[watchdog] no thread, error %u",GetLastError());
         while(!shared::area->stop) {
+            health.pulse();
             if(GetTickCount()-looked>1000) {
                 looked=GetTickCount();
                 // Never while CarPlay is on: Homebrew may bring an update while somebody drives.
@@ -198,6 +208,18 @@ static int work(bool byRadio) {
             }
             // A finger must not wait.
             session::step(status.now ? 10 : 100);
+            // Only this thread owns the session. An explicit Stop always wins.
+            if(shared::area->stop) break;
+            const auto recovery=health.take();
+            if(recovery==watchdog::Stop) {
+                ihu_log(L"[watchdog] stalled receiver: recovery limit reached, stopping");
+                shared::area->stop=1;
+                break;
+            }
+            if(recovery==watchdog::Recover) {
+                ihu_log(L"[watchdog] receiver made progress again: closing the old session");
+                session::disconnect();
+            }
             const unsigned t=GetTickCount();
             const bool joined=session::lines[0].line!=sock::None || session::lines[1].line!=sock::None || session::lines[2].line!=sock::None;
             const unsigned connection=(joined ? (unsigned)finder::Transport : 0u) | (status.now ? (unsigned)finder::Live : 0u);
@@ -217,6 +239,11 @@ static int work(bool byRadio) {
             status.ms=t-begun;
             status.decoded=hw::motion.decoded.get(); status.decoder=hw::ended.get(); status.drawn=dim::drawn; status.display=dim::code;
             shared::area->status=status;
+        }
+        health.finish();
+        if(watchdogThread) {
+            if(WaitForSingleObject(watchdogThread,2000)) ihu_log(L"[watchdog] observer has not ended");
+            CloseHandle(watchdogThread);
         }
         if(!leave) ihu_log(L"[receiver] stopped by the app");
         finder::stop=call::stop=over=1; route::over=1; quiet::shown=0; wheel::over=present::over=1;

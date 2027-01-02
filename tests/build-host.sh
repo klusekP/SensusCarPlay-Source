@@ -29,4 +29,5 @@ clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefine
 clang++ -std=c++17 -O1 -g -Wall -fsanitize=address,undefined tests/full.cpp -o "$T/full" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefined -Itests/fake tests/live.cpp -o "$T/live" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -fsanitize=address,undefined tests/thumb.cpp -o "$T/thumb" & ids+=($!)
+clang++ -std=c++17 -O1 -g -Wall -fsanitize=address,undefined tests/watchdog.cpp -o "$T/watchdog" & ids+=($!)
 for i in "${ids[@]}"; do wait "$i"; done

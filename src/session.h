@@ -1011,5 +1011,7 @@ static void step(unsigned ms) {
         }
     }
 }
-static void finish() { for(Line &l:lines) if(l.line!=None) l.end(); endSession(); for(S &s:door) { sock::close(s); s=None; } }
+// End only the old connections, keeping the listening doors and Bonjour alive.
+static void disconnect() { for(Line &l:lines) if(l.line!=None) l.end(); if(owner) endSession(); }
+static void finish() { disconnect(); endSession(); for(S &s:door) { sock::close(s); s=None; } }
 }
