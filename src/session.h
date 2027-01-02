@@ -92,7 +92,11 @@ struct Stream {
     u8 set[MostSettings]; unsigned setSize; bool fresh,lost;    // the decoder's settings, parts with their lengths; lost: wait for a whole picture
     S line; bool wanted; u8 key[32]; unsigned long long count; unsigned n; u8 buf[128+MostPicture];
     unsigned *pictures,*w,*h; bool map;
-    void end() { sock::close(line); line=None; wanted=false; n=0; }
+    void end() {
+        sock::close(line); line=None;
+        if(!map && wanted) shared::clear(); // rewind must never find another phone's key frame
+        wanted=false; n=0;
+    }
     void begin(const u8 *shared,const char *id) {
         char salt[64]="DataStream-Salt";
         unsigned k=15;

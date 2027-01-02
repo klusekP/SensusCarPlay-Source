@@ -80,11 +80,15 @@ static bool open() {
 static bool open();
 #endif
 // ---- the receiver's side of the queue
+// Spare word 2 distinguishes a new stream even when the GUI missed the pause.
+static inline unsigned generation() { return area ? __atomic_load_n(area->queue+2,__ATOMIC_ACQUIRE) : 0; }
 static void clear() {
     __atomic_store_n(&area->queue[0],0u,__ATOMIC_RELEASE);
+    __atomic_add_fetch(area->queue+2,1u,__ATOMIC_ACQ_REL);
     unsigned *r=(unsigned*)area->ring;
-    for(unsigned i=0;i<sizeof area->ring/4;i++) r[i]=0;    // an old picture would be found again
-    for(unsigned i=1;i<6;i++) area->queue[i]=0;
+    for(unsigned i=0;i<sizeof area->ring/4;i++) __atomic_store_n(r+i,0u,__ATOMIC_RELAXED);    // an old picture would be found again
+    for(unsigned i=1;i<6;i++) if(i!=2) __atomic_store_n(area->queue+i,0u,__ATOMIC_RELAXED);
+    area->across=0;
     __atomic_store_n(&area->queue[0],(unsigned)projection::Queue::Magic,__ATOMIC_RELEASE);
 }
 // The receiver has gone, or begins: nobody else ends the sound and the microphone of the one before

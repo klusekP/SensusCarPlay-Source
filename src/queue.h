@@ -25,11 +25,14 @@ public:
     bool attached() const { return head!=nullptr; }
     bool valid() const { return head && load(0)==Magic && load(1)<=Capacity && !(load(1)&3); }
     // Call at a steady pace, some milliseconds apart.
-    void poll(unsigned now) {
+    // Only shared::put publishes a complete two-record picture in one release.
+    // Other writers keep the original extra poll for their second record.
+    void poll(unsigned now,bool committed=false) {
         clock=now;
         if(!valid()) return;
         limit=seen;
         seen=load(1)%Capacity;
+        if(committed) limit=seen;
     }
     // Copies the next picture into out. Needs room for a whole ring.
     Result next(unsigned char *out,unsigned &size) {

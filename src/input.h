@@ -15,7 +15,7 @@ public:
     constexpr explicit LiveInput(unsigned char *memory) : work(memory) {}   // Room+Capacity bytes
     void attach(const void *memory) {
         queue.attach(memory);
-        w=h=0; total=old=keys=bytes=0; config=0;
+        w=h=0; total=old=keys=bytes=0; config=replay=last=0;
         prepared=false;
         restart();
     }
@@ -23,9 +23,9 @@ public:
     void restart() { waiting=true; searched=false; pending=false; }
     bool searching() const { return waiting; }
     // Takes at most one picture. True when a unit is prepared.
-    bool step(unsigned now) {
+    bool step(unsigned now,bool committed=false) {
         if(prepared) return true;
-        if(now-last>=2) { last=now; queue.poll(now); }
+        if(now-last>=2) { last=now; queue.poll(now,committed); }
         if(!queue.valid()) return false;
         if(waiting && !searched) {
             searched=true;

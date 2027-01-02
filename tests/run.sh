@@ -16,6 +16,9 @@ rm -f "$T/data/stop"
 names=(); ids=()
 run() { local n=$1; shift; perl -e 'alarm 60; exec @ARGV' "$@" > "$T/$n.out" 2>&1 & names+=("$n"); ids+=($!); }
 for n in voice plane quiet title under route wheel decoder bluetooth names dns reconnect full fourth choice home boot live cluster night; do run $n "$T/$n"; done
+for mode in omx6 routes normal cancel camera stuck; do run dtd-$mode "$T/dtd" "$mode"; done
+run dtd "$T/dtd"
+run voice-shutdown "$T/voice" shutdown
 run voice-lent "$T/voice" lent
 run voice-media "$T/voice" media
 run voice-media-cleanup "$T/voice" media-cleanup
